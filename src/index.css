@@ -969,6 +969,20 @@ body {
   border-top: 1px solid var(--hairline-soft);
 }
 
+.workout-history__day summary {
+  cursor: pointer;
+}
+
+.workout-history__day summary .workout-history__entries {
+  display: block;
+  margin-inline-start: 1rem;
+}
+
+.workout-history__comparison {
+  margin: 0.5rem 0 0 1rem;
+  font-size: 0.85rem;
+}
+
 .workout-history__date {
   font-weight: 600;
   font-size: 0.92rem;
