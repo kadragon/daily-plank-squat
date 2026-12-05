@@ -225,7 +225,7 @@ test('History keeps actuals when a saved goal is unreadable and reads legacy squ
     {
       ...record,
       plank: { actual_sec: 40, success: true },
-      squat: { target_count: 20, actual_count: 21, success: true },
+      squat: { target_count: 20, actual_reps: 21, success: true },
     },
     {
       ...record,
@@ -236,6 +236,7 @@ test('History keeps actuals when a saved goal is unreadable and reads legacy squ
   happyWindow.localStorage.setItem('daily-records', saved)
 
   const view = render(<App initialView="history" />)
+  expect(view.getByText('플랭크 합계').parentElement?.textContent).toContain('103초')
   expect(view.getByText('플랭크 목표 미확인 / 40초')).toBeTruthy()
   expect(view.getByText('스쿼트 20회 / 21회')).toBeTruthy()
   expect(view.getByText('스쿼트 목표 미확인 / 18회')).toBeTruthy()

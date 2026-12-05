@@ -4,7 +4,6 @@ import WorkoutStats from './workout-stats'
 
 interface WorkoutHistoryProps {
   records?: DailyRecord[]
-  dayRecords?: DailyRecord[]
 }
 
 // Exercises with no activity that day are omitted so skipped or disabled ones don't read as failures.
@@ -26,8 +25,8 @@ function formatGoalComparison(label: string, target: number, actual: number, for
   return HISTORY_COPY.entry(label, `${goal} / ${format(actual)}`)
 }
 
-export default function WorkoutHistory({ records = [], dayRecords = records }: WorkoutHistoryProps) {
-  const newestFirst = dayRecords.toSorted((a, b) => b.date.localeCompare(a.date))
+export default function WorkoutHistory({ records = [] }: WorkoutHistoryProps) {
+  const newestFirst = records.toSorted((a, b) => b.date.localeCompare(a.date))
 
   return (
     <div className="workout-history">

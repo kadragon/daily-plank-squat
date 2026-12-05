@@ -64,9 +64,14 @@ function asSquatRecord(value: unknown, allowMissingTarget = false): SquatRecord 
   }
 
   if (allowMissingTarget && typeof value.success === 'boolean') {
-    const actual = value.actual_reps ?? value.actual_count
+    const actual = typeof value.actual_reps === 'number' ? value.actual_reps : value.actual_count
+    const target = typeof value.target_reps === 'number' ? value.target_reps : value.target_count
     if (typeof actual === 'number') {
-      return { target_reps: 0, actual_reps: actual, success: value.success }
+      return {
+        target_reps: typeof target === 'number' ? target : 0,
+        actual_reps: actual,
+        success: value.success,
+      }
     }
   }
 

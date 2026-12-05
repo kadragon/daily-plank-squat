@@ -570,7 +570,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           />
         )
       case 'history':
-        return <WorkoutHistory records={records} dayRecords={loadWorkoutHistoryRecords()} />
+        return <WorkoutHistory records={loadWorkoutHistoryRecords()} />
       case 'settings':
         return (
           <Settings
