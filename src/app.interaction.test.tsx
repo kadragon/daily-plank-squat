@@ -176,6 +176,73 @@ test('Tap navigation switches between the three tabs and updates active state', 
   expect(getTab(view, '오늘 운동').getAttribute('aria-current')).toBe('page')
 })
 
+test('History discloses each saved goal after the current plank goal changes', () => {
+  seedTodayRecord({
+    date: '2026-01-01',
+    plank: { target_sec: 30, actual_sec: 40, success: true },
+    squat: { target_reps: 20, actual_reps: 0, success: false },
+  })
+  const [first] = readStoredRecords()
+  const second = {
+    ...first,
+    date: '2026-01-02',
+    plank: { target_sec: 45, actual_sec: 40, success: false },
+    squat: { target_reps: 20, actual_reps: 21, success: true },
+  }
+  const saved = JSON.stringify([first, second])
+  happyWindow.localStorage.setItem('daily-records', saved)
+
+  const view = render(<App initialView="settings" />)
+  const target = view.container.querySelector<HTMLInputElement>('#settings-target-plank')
+  if (!target) throw new Error('Plank settings input not found')
+  setNumberInputValue(target, '55')
+  setNumberInputValue(target, '60')
+  expect(target.value).toBe('60')
+  expect(readStoredRecords().filter(({ date }) => date === first.date || date === second.date)).toEqual([first, second])
+  const savedAfterSettings = happyWindow.localStorage.getItem('daily-records')
+  fireEvent.click(getTab(view, '기록'))
+
+  const firstDay = view.getByText(first.date).closest('details')
+  const secondDay = view.getByText(second.date).closest('details')
+  expect(firstDay?.open).toBe(false)
+  expect(secondDay?.open).toBe(false)
+  act(() => view.getByText(first.date).click())
+  expect(firstDay?.open).toBe(true)
+  expect(secondDay?.open).toBe(false)
+  act(() => view.getByText(second.date).click())
+  expect(secondDay?.open).toBe(true)
+  expect(firstDay?.textContent).toContain('플랭크 30초 / 40초')
+  expect(firstDay?.textContent).not.toContain('스쿼트')
+  expect(secondDay?.textContent).toContain('플랭크 45초 / 40초')
+  expect(secondDay?.textContent).toContain('스쿼트 20회 / 21회')
+  expect(happyWindow.localStorage.getItem('daily-records')).toBe(savedAfterSettings)
+})
+
+test('History keeps actuals when a saved goal is unreadable and reads legacy squat goals', () => {
+  seedTodayRecord({ date: '2026-01-01' })
+  const [record] = readStoredRecords()
+  const saved = JSON.stringify([
+    {
+      ...record,
+      plank: { actual_sec: 40, success: true },
+      squat: { target_count: 20, actual_reps: 21, success: true },
+    },
+    {
+      ...record,
+      date: '2026-01-02',
+      squat: { target_reps: 'unreadable', actual_reps: 18, success: false },
+    },
+  ])
+  happyWindow.localStorage.setItem('daily-records', saved)
+
+  const view = render(<App initialView="history" />)
+  expect(view.getByText('플랭크 합계').parentElement?.textContent).toContain('103초')
+  expect(view.getByText('플랭크 목표 미확인 / 40초')).toBeTruthy()
+  expect(view.getByText('스쿼트 20회 / 21회')).toBeTruthy()
+  expect(view.getByText('스쿼트 목표 미확인 / 18회')).toBeTruthy()
+  expect(happyWindow.localStorage.getItem('daily-records')).toBe(saved)
+})
+
 test('Card opens exercise detail, keeps today tab active, and back returns to the list', () => {
   const view = render(<App initialView="today" />)
 

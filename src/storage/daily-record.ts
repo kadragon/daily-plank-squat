@@ -15,10 +15,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function asExerciseRecord(value: unknown): ExerciseRecord | null {
+function asExerciseRecord(value: unknown, allowMissingTarget = false): ExerciseRecord | null {
   if (!isRecord(value)) return null
   if (
-    typeof value.target_sec !== 'number'
+    (typeof value.target_sec !== 'number' && !allowMissingTarget)
     || typeof value.actual_sec !== 'number'
     || typeof value.success !== 'boolean'
   ) {
@@ -26,7 +26,7 @@ function asExerciseRecord(value: unknown): ExerciseRecord | null {
   }
 
   return {
-    target_sec: value.target_sec,
+    target_sec: typeof value.target_sec === 'number' ? value.target_sec : 0,
     actual_sec: value.actual_sec,
     success: value.success,
     ...(typeof value.inactive_time_ratio === 'number' ? { inactive_time_ratio: value.inactive_time_ratio } : {}),
@@ -34,7 +34,7 @@ function asExerciseRecord(value: unknown): ExerciseRecord | null {
   }
 }
 
-function asSquatRecord(value: unknown): SquatRecord | null {
+function asSquatRecord(value: unknown, allowMissingTarget = false): SquatRecord | null {
   if (!isRecord(value)) return null
 
   // v1.1 schema
@@ -60,6 +60,18 @@ function asSquatRecord(value: unknown): SquatRecord | null {
       target_reps: value.target_count,
       actual_reps: value.actual_count,
       success: value.success,
+    }
+  }
+
+  if (allowMissingTarget && typeof value.success === 'boolean') {
+    const actual = typeof value.actual_reps === 'number' ? value.actual_reps : value.actual_count
+    const target = typeof value.target_reps === 'number' ? value.target_reps : value.target_count
+    if (typeof actual === 'number') {
+      return {
+        target_reps: typeof target === 'number' ? target : 0,
+        actual_reps: actual,
+        success: value.success,
+      }
     }
   }
 
@@ -102,11 +114,11 @@ function asDumbbellRecord(value: unknown): DumbbellRecord | null {
   return null
 }
 
-function asDailyRecord(value: unknown): DailyRecord | null {
+function asDailyRecord(value: unknown, allowMissingTarget: boolean): DailyRecord | null {
   if (!isRecord(value)) return null
 
-  const plank = asExerciseRecord(value.plank)
-  const squat = asSquatRecord(value.squat)
+  const plank = asExerciseRecord(value.plank, allowMissingTarget)
+  const squat = asSquatRecord(value.squat, allowMissingTarget)
   if (!plank || !squat) return null
 
   if (
@@ -150,7 +162,7 @@ function asDailyRecord(value: unknown): DailyRecord | null {
   }
 }
 
-function readAll(): DailyRecord[] {
+function readAll(allowMissingTarget = false): DailyRecord[] {
   if (!hasLocalStorage()) return []
 
   const raw = localStorage.getItem(STORAGE_KEY)
@@ -165,7 +177,7 @@ function readAll(): DailyRecord[] {
   if (!Array.isArray(parsed)) return []
 
   return parsed
-    .map(asDailyRecord)
+    .map((record) => asDailyRecord(record, allowMissingTarget))
     .filter((record): record is DailyRecord => record !== null)
 }
 
@@ -184,6 +196,11 @@ export function saveRecord(record: DailyRecord): void {
 
 export function loadAllRecords(): DailyRecord[] {
   return readAll().toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
+// The history list can display actuals even when their saved target is unavailable.
+export function loadWorkoutHistoryRecords(): DailyRecord[] {
+  return readAll(true)
 }
 
 export function loadTodayRecord(): DailyRecord | null {

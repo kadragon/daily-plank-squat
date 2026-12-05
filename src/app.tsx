@@ -28,7 +28,7 @@ import {
   resolveView,
 } from './models/navigation'
 import { TabIcon } from './components/tab-icon'
-import { saveRecord } from './storage/daily-record'
+import { loadWorkoutHistoryRecords, saveRecord } from './storage/daily-record'
 import { buildHealthPayload, buildShortcutRunUrl } from './integrations/apple-health-shortcut'
 import {
   APP_COPY,
@@ -570,7 +570,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           />
         )
       case 'history':
-        return <WorkoutHistory records={records} />
+        return <WorkoutHistory records={loadWorkoutHistoryRecords()} />
       case 'settings':
         return (
           <Settings
