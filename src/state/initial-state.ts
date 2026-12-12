@@ -21,7 +21,6 @@ export interface InitialAppState {
   dumbbellActualReps: number
   dumbbellSuccess: boolean
   fatigue: number
-  suspiciousSession: boolean
   plankInactiveTimeRatio: number
   deadhangInactiveTimeRatio: number
   today: string
@@ -98,7 +97,6 @@ export function createInitialAppState(initialPlankState?: PlankState): InitialAp
     dumbbellActualReps: todayRecord?.dumbbell?.actual_reps ?? 0,
     dumbbellSuccess: todayRecord?.dumbbell?.success ?? false,
     fatigue: todayTargets.fatigue,
-    suspiciousSession: todayRecord?.flag_suspicious ?? false,
     plankInactiveTimeRatio: todayRecord?.plank.inactive_time_ratio ?? todayRecord?.inactive_time_ratio ?? 0,
     deadhangInactiveTimeRatio: todayRecord?.deadhang.inactive_time_ratio ?? todayRecord?.inactive_time_ratio ?? 0,
     today,

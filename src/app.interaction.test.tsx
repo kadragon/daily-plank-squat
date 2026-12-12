@@ -846,4 +846,6 @@ test('Saving during a plank rerun and cancelling it retain the earlier ratios an
   fireEvent.click(getChip(view, '플랭크'))
   await longPress(view.getByRole('button', { name: '취소' }))
   checkRecord()
+  fireEvent.click(getTab(view, '오늘 운동'))
+  expect(view.container.querySelector('.summary-warning')).toBeTruthy()
 })

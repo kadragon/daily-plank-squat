@@ -80,9 +80,9 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   const [plankTargetSec, setPlankTargetSec] = useState(initial.plankTargetSec)
   const [deadhangTargetSec, setDeadhangTargetSec] = useState(initial.deadhangTargetSec)
   const fatigue = todayRecord?.fatigue ?? initial.fatigue
-  const [suspiciousSession, setSuspiciousSession] = useState(initial.suspiciousSession)
+  const suspiciousSession = todayRecord?.flag_suspicious ?? false
   const [healthExportHint, setHealthExportHint] = useState('')
-  const summaryHealthHint = healthExportHint || (todayRecord?.flag_suspicious ? APP_COPY.suspiciousExportHint : '')
+  const summaryHealthHint = healthExportHint || (suspiciousSession ? APP_COPY.suspiciousExportHint : '')
 
   const [persistRequest, setPersistRequest] = useState<{ id: number, reason: PersistReason }>({ id: 0, reason: 'general' })
   const [completeSaveFeedback, setCompleteSaveFeedback] = useState<{
@@ -124,7 +124,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     otherTimerRunning: false,
     onProgressSeconds: onPlankProgressSeconds,
     requestPersist,
-    setSuspiciousSession,
   })
 
   const deadhang = useTimedExercise({
@@ -138,7 +137,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     otherTimerRunning: false,
     onProgressSeconds: onDeadhangProgressSeconds,
     requestPersist,
-    setSuspiciousSession,
   })
 
   // Mutual exclusion: only one timed exercise can run at a time
@@ -298,7 +296,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     lastSavedSnapshotRef.current = snapshotKey
 
     setSummary(summarizeDay(nextRecords, today))
-    setSuspiciousSession(record.flag_suspicious)
     if (feedbackTarget) scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
   })
 
