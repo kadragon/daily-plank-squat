@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { Window } from 'happy-dom'
-import { getInactiveTimeRatio } from './use-visibility'
 import { useTimedExercise } from './use-timed-exercise'
 
 const happyWindow = new Window({ url: 'https://localhost/' })
@@ -76,20 +75,18 @@ function renderTimed(
 }
 
 test('restarting keeps the earlier logged result while the new run is in progress', () => {
-  const { view } = renderTimed({ actualSec: 60, success: true, logged: true }, 60)
+  const { view } = renderTimed({ actualSec: 60, success: true, logged: true, inactiveTimeRatio: 0.7 }, 60)
 
   act(() => view.result.current.handleStart())
 
   expect(view.result.current.state).toBe('RUNNING')
   expect(view.result.current.result).toEqual({ actualSec: 60, success: true })
   expect(view.result.current.logged).toBe(true)
-  expect(view.result.current.completedElapsedMsRef.current).toBe(60_000)
-  expect(view.result.current.loggedVisibilityTrackerRef.current).not.toBe(view.result.current.visibilityTrackerRef.current)
+  expect(view.result.current.getRecord(now).inactive_time_ratio).toBeCloseTo(0.7)
 })
 
 test('cancelling a shorter rerun keeps the earlier result and its snapshot', () => {
-  const { view, persisted } = renderTimed({ actualSec: 60, success: true, logged: true }, 60)
-  const earlierTracker = view.result.current.loggedVisibilityTrackerRef.current
+  const { view, persisted } = renderTimed({ actualSec: 60, success: true, logged: true, inactiveTimeRatio: 0.7 }, 60)
 
   act(() => view.result.current.handleStart())
   now += 10_000
@@ -98,8 +95,7 @@ test('cancelling a shorter rerun keeps the earlier result and its snapshot', () 
   expect(view.result.current.state).toBe('CANCELLED')
   expect(view.result.current.result).toEqual({ actualSec: 60, success: true })
   expect(view.result.current.logged).toBe(true)
-  expect(view.result.current.completedElapsedMsRef.current).toBe(60_000)
-  expect(view.result.current.loggedVisibilityTrackerRef.current).toBe(earlierTracker)
+  expect(view.result.current.getRecord(now).inactive_time_ratio).toBeCloseTo(0.7)
   expect(persisted).toHaveLength(1)
 })
 
@@ -107,12 +103,12 @@ test('cancelling a longer rerun replaces the earlier unsuccessful result', () =>
   const { view } = renderTimed({ actualSec: 20, success: false, logged: true })
 
   act(() => view.result.current.handleStart())
-  now += 45_000
+  view.result.current.visibilityTrackerRef.current.hiddenDurationMs = 18_100
+  now += 45_250
   act(() => view.result.current.handleCancel())
 
   expect(view.result.current.result).toEqual({ actualSec: 45, success: false })
-  expect(view.result.current.completedElapsedMsRef.current).toBe(45_000)
-  expect(view.result.current.loggedVisibilityTrackerRef.current).toBe(view.result.current.visibilityTrackerRef.current)
+  expect(view.result.current.getRecord(now).inactive_time_ratio).toBeCloseTo(0.4, 6)
 })
 
 test('a first run that is cancelled is logged as before', () => {
@@ -170,20 +166,19 @@ test('a kept earlier result is re-judged against a raised target', () => {
 
 test('a rerun that reaches the target replaces an earlier unsuccessful result', () => {
   const { view, persisted } = renderTimed({ actualSec: 30, success: false, logged: true }, 45)
-  const earlierTracker = view.result.current.loggedVisibilityTrackerRef.current
 
   act(() => view.result.current.handleStart())
   now += 20_000
   flushFrames()
   expect(view.result.current.result).toEqual({ actualSec: 30, success: false })
 
+  view.result.current.visibilityTrackerRef.current.hiddenDurationMs = 18_000
   now += 25_000
   flushFrames()
 
   expect(view.result.current.state).toBe('COMPLETED')
   expect(view.result.current.result).toEqual({ actualSec: 45, success: true })
-  expect(view.result.current.completedElapsedMsRef.current).toBe(45_000)
-  expect(view.result.current.loggedVisibilityTrackerRef.current).not.toBe(earlierTracker)
+  expect(view.result.current.getRecord(now).inactive_time_ratio).toBeCloseTo(0.4)
   expect(persisted).toHaveLength(1)
 })
 
@@ -225,12 +220,7 @@ test('a rerun that replaces the earlier result does not report it as kept', () =
 test('a restored logged result keeps its stored inactive ratio for later persists', () => {
   const { view } = renderTimed({ actualSec: 60, success: true, logged: true, inactiveTimeRatio: 0.7 }, 60)
 
-  const ratio = getInactiveTimeRatio(
-    view.result.current.loggedVisibilityTrackerRef.current,
-    view.result.current.completedElapsedMsRef.current,
-    now,
-  )
-  expect(ratio).toBeCloseTo(0.7)
+  expect(view.result.current.getRecord(now).inactive_time_ratio).toBeCloseTo(0.7)
 })
 
 test('a logged success is re-judged when the target is raised', () => {
@@ -278,11 +268,11 @@ test('a completed run downgraded by a raised target is not reported as cancelled
   view.rerender({ targetSec: 90 })
 
   expect(view.result.current.result).toEqual({ actualSec: 60, success: false })
-  expect(view.result.current.cancelled).toBe(false)
+  expect(view.result.current.getRecord(now).cancelled).toBe(false)
 
   cleanup()
   const cancelled = renderTimed({ actualSec: 50, success: false, logged: true }, 60)
-  expect(cancelled.view.result.current.cancelled).toBe(true)
+  expect(cancelled.view.result.current.getRecord(now).cancelled).toBe(true)
 })
 
 test('cancelling a first countdown preserves the shared stored warning without persisting', () => {

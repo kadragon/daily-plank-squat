@@ -3,18 +3,8 @@ import { buildDailyRecord } from './build-daily-record'
 
 const BASE_INPUT = {
   today: '2026-02-16',
-  plankTargetSec: 60,
-  plankResult: { actualSec: 60, success: true },
-  plankLogged: true,
-  plankCancelled: false,
-  plankVisibilityTracker: { hiddenAt: null, hiddenDurationMs: 0 },
-  plankSessionElapsedMs: 60000,
-  deadhangTargetSec: 30,
-  deadhangResult: { actualSec: 30, success: true },
-  deadhangLogged: false,
-  deadhangCancelled: false,
-  deadhangVisibilityTracker: { hiddenAt: null, hiddenDurationMs: 0 },
-  deadhangSessionElapsedMs: 0,
+  plank: { target_sec: 60, actual_sec: 60, success: true, cancelled: false, inactive_time_ratio: 0 },
+  deadhang: { target_sec: 30, actual_sec: 30, success: true, cancelled: false, inactive_time_ratio: 0 },
   squatTargetReps: 20,
   squatCount: 20,
   squatSuccess: true,
@@ -27,7 +17,6 @@ const BASE_INPUT = {
   dumbbellCount: 10,
   dumbbellSuccess: true,
   dumbbellCompleted: true,
-  nowMs: 1000000,
 }
 
 test('buildDailyRecord persists the given day_type', () => {
@@ -38,9 +27,7 @@ test('buildDailyRecord persists the given day_type', () => {
 test('buildDailyRecord stores each timed exercise its own inactive ratio and the day max on top', () => {
   const { draftRecord, flagSuspicious } = buildDailyRecord({
     ...BASE_INPUT,
-    plankVisibilityTracker: { hiddenAt: null, hiddenDurationMs: 42_000 },
-    deadhangLogged: true,
-    deadhangSessionElapsedMs: 30_000,
+    plank: { ...BASE_INPUT.plank, inactive_time_ratio: 0.7 },
     dayType: 'training',
   })
   expect(draftRecord.plank.inactive_time_ratio).toBeCloseTo(0.7)
@@ -52,12 +39,8 @@ test('buildDailyRecord stores each timed exercise its own inactive ratio and the
 test('buildDailyRecord stores whether each timed run was cancelled apart from its success', () => {
   const { draftRecord } = buildDailyRecord({
     ...BASE_INPUT,
-    plankTargetSec: 90,
-    plankResult: { actualSec: 60, success: false },
-    deadhangLogged: true,
-    deadhangResult: { actualSec: 20, success: false },
-    deadhangCancelled: true,
-    deadhangSessionElapsedMs: 20_000,
+    plank: { ...BASE_INPUT.plank, target_sec: 90, success: false },
+    deadhang: { ...BASE_INPUT.deadhang, actual_sec: 20, success: false, cancelled: true },
     dayType: 'training',
   })
   expect(draftRecord.plank.cancelled).toBe(false)

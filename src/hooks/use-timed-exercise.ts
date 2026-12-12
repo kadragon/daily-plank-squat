@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createVisibilityTracker, type VisibilityTracker } from './use-visibility'
+import { createVisibilityTracker, getInactiveTimeRatio, type VisibilityTracker } from './use-visibility'
 import { createPlankTimer, type PlankTimer as DomainPlankTimer } from '../models/plank-timer'
-import type { PlankState } from '../types'
-import type { TimedWorkoutResult } from '../state/build-daily-record'
+import type { ExerciseRecord, PlankState } from '../types'
 import { nowMs } from '../utils/now-ms'
+
+interface TimedWorkoutResult {
+  actualSec: number
+  success: boolean
+}
 
 interface UseTimedExerciseOptions {
   initialState: PlankState
@@ -26,12 +30,10 @@ export interface UseTimedExerciseReturn {
   countdownMs: number
   result: TimedWorkoutResult
   logged: boolean
-  cancelled: boolean
+  getRecord: (now: number) => Required<ExerciseRecord>
   earlierResultKept: boolean
   timerRef: React.RefObject<DomainPlankTimer | null>
   visibilityTrackerRef: React.RefObject<VisibilityTracker>
-  loggedVisibilityTrackerRef: React.RefObject<VisibilityTracker>
-  completedElapsedMsRef: React.RefObject<number>
   syncState: (now?: number) => void
   handleStart: () => void
   handlePause: () => void
@@ -214,19 +216,27 @@ export function useTimedExercise({
     [logged, result, targetSec],
   )
 
+  const getRecord = useCallback((now: number): Required<ExerciseRecord> => ({
+    target_sec: targetSec,
+    actual_sec: judgedResult.actualSec,
+    success: judgedResult.success,
+    inactive_time_ratio: logged
+      ? getInactiveTimeRatio(loggedVisibilityTrackerRef.current, completedElapsedMsRef.current || judgedResult.actualSec * 1000, now)
+      : 0,
+    // Cancellation reflects the original run, even after a target change.
+    cancelled: logged && !result.success,
+  }), [targetSec, judgedResult, logged, result.success])
+
   return {
     state,
     elapsedMs,
     countdownMs,
     result: judgedResult,
     logged,
-    // The stored result's success is whether the run reached its target, before any re-judging.
-    cancelled: logged && !result.success,
+    getRecord,
     earlierResultKept,
     timerRef,
     visibilityTrackerRef,
-    loggedVisibilityTrackerRef,
-    completedElapsedMsRef,
     syncState,
     handleStart,
     handlePause,
