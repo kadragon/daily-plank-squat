@@ -471,7 +471,7 @@ test('Tapping +1, +5 and −1 on the dumbbell screen updates the count and saves
   })
 })
 
-test('Squat complete shows recommendation', async () => {
+test('Squat complete shows the same recommendation before and after reload', async () => {
   const view = render(<App initialView="squat" />)
 
   expect(view.container.querySelector('.recommendation-note')).toBeNull()
@@ -480,6 +480,16 @@ test('Squat complete shows recommendation', async () => {
   await waitFor(() => {
     expect(view.container.querySelector('.recommendation-note')).toBeTruthy()
   })
+  const recommendation = view.container.querySelector('.recommendation-note')?.textContent
+  expect(recommendation).toBeTruthy()
+  const [saved] = readStoredRecords()
+  expect(saved?.fatigue).toBeGreaterThan(0)
+  expect(saved?.F_S).toBeGreaterThan(0)
+  view.unmount()
+
+  const restored = render(<App initialView="squat" />)
+  expect(restored.container.querySelector('.recommendation-note')?.textContent).toBe(recommendation)
+  expect(readStoredRecords()).toEqual([saved])
 })
 
 test('Pushup complete shows recommendation', async () => {
@@ -586,7 +596,9 @@ test('Pushup complete click also shows save feedback lifecycle', async () => {
   })
 })
 
-test('Save failure on complete shows inline error feedback', async () => {
+test('A failed completion can be retried without changing the count', async () => {
+  const view = render(<App initialView="squat" />)
+  const completeButton = view.getByRole('button', { name: '스쿼트 완료' })
   const originalSetItem = happyWindow.localStorage.setItem
   Object.defineProperty(happyWindow.localStorage, 'setItem', {
     configurable: true,
@@ -596,9 +608,6 @@ test('Save failure on complete shows inline error feedback', async () => {
   })
 
   try {
-    const view = render(<App initialView="squat" />)
-    const completeButton = view.getByRole('button', { name: '스쿼트 완료' })
-
     fireEvent.click(completeButton)
 
     await waitFor(() => {
@@ -610,6 +619,11 @@ test('Save failure on complete shows inline error feedback', async () => {
       value: originalSetItem,
     })
   }
+
+  expect(readStoredRecords()).toHaveLength(0)
+  fireEvent.click(completeButton)
+  await waitFor(() => expect(view.getByText('방금 저장됨')).toBeTruthy())
+  expect(readStoredRecords()[0]?.squat_completed).toBe(true)
 })
 
 test('In-progress squat draft with reps does not show recommendation on reload', () => {
@@ -832,4 +846,6 @@ test('Saving during a plank rerun and cancelling it retain the earlier ratios an
   fireEvent.click(getChip(view, '플랭크'))
   await longPress(view.getByRole('button', { name: '취소' }))
   checkRecord()
+  fireEvent.click(getTab(view, '오늘 운동'))
+  expect(view.container.querySelector('.summary-warning')).toBeTruthy()
 })

@@ -57,7 +57,6 @@ function renderTimed(
   countdownSec = 0,
 ) {
   const persisted: number[] = []
-  const suspiciousResets: boolean[] = []
   const view = renderHook(({ targetSec }) => useTimedExercise({
     initialState: 'IDLE',
     initialActualSec: initial.actualSec,
@@ -69,9 +68,8 @@ function renderTimed(
     otherTimerRunning: false,
     onProgressSeconds: () => {},
     requestPersist: () => { persisted.push(now) },
-    setSuspiciousSession: (value) => { suspiciousResets.push(value) },
   }), { initialProps: { targetSec: initialTargetSec } })
-  return { view, persisted, suspiciousResets }
+  return { view, persisted }
 }
 
 test('restarting keeps the earlier logged result while the new run is in progress', () => {
@@ -122,15 +120,15 @@ test('a first run that is cancelled is logged as before', () => {
   expect(view.result.current.logged).toBe(true)
 })
 
-test('a kept earlier result keeps its suspicious flag when a rerun starts', () => {
+test('starting a rerun or a fresh timer does not request a save', () => {
   const kept = renderTimed({ actualSec: 60, success: true, logged: true })
   act(() => kept.view.result.current.handleStart())
-  expect(kept.suspiciousResets).toEqual([])
+  expect(kept.persisted).toEqual([])
 
   cleanup()
   const fresh = renderTimed({ actualSec: 0, success: false, logged: false })
   act(() => fresh.view.result.current.handleStart())
-  expect(fresh.suspiciousResets).toEqual([])
+  expect(fresh.persisted).toEqual([])
 })
 
 test('an earlier success under a lower target does not beat a longer rerun under the raised target', () => {
@@ -275,12 +273,11 @@ test('a completed run downgraded by a raised target is not reported as cancelled
   expect(cancelled.view.result.current.getRecord(now).cancelled).toBe(true)
 })
 
-test('cancelling a first countdown preserves the shared stored warning without persisting', () => {
-  const { view, suspiciousResets, persisted } = renderTimed({ actualSec: 0, success: false, logged: false }, 60, 3)
+test('cancelling a first countdown does not log or persist a run', () => {
+  const { view, persisted } = renderTimed({ actualSec: 0, success: false, logged: false }, 60, 3)
   act(() => view.result.current.handleStart())
   expect(view.result.current.state).toBe('COUNTDOWN')
   act(() => view.result.current.handleCancel())
   expect(view.result.current.logged).toBe(false)
   expect(persisted).toEqual([])
-  expect(suspiciousResets).toEqual([])
 })

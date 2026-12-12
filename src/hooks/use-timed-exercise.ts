@@ -21,7 +21,6 @@ interface UseTimedExerciseOptions {
   onProgressSeconds: (elapsedSec: number) => void
   onCompleted?: () => void
   requestPersist: () => void
-  setSuspiciousSession: (value: boolean) => void
 }
 
 export interface UseTimedExerciseReturn {
