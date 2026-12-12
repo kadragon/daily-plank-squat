@@ -297,28 +297,14 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       }, 120)
     }
 
-    const plankSessionElapsedMs = plank.logged ? (plank.completedElapsedMsRef.current || plank.result.actualSec * 1000) : 0
-    const deadhangSessionElapsedMs = deadhang.logged
-      ? (deadhang.completedElapsedMsRef.current || deadhang.result.actualSec * 1000)
-      : 0
-
     const withoutToday = records.filter((record) => record.date !== today)
     const todayDayType = computeDayType(withoutToday, today, withoutToday.length < BEGINNER_DAYS)
 
+    const now = nowMs()
     const { draftRecord, flagSuspicious } = buildDailyRecord({
       today,
-      plankTargetSec,
-      plankResult: plank.result,
-      plankLogged: plank.logged,
-      plankCancelled: plank.cancelled,
-      plankVisibilityTracker: plank.loggedVisibilityTrackerRef.current,
-      plankSessionElapsedMs,
-      deadhangTargetSec,
-      deadhangResult: deadhang.result,
-      deadhangLogged: deadhang.logged,
-      deadhangCancelled: deadhang.cancelled,
-      deadhangVisibilityTracker: deadhang.loggedVisibilityTrackerRef.current,
-      deadhangSessionElapsedMs,
+      plank: plank.getRecord(now),
+      deadhang: deadhang.getRecord(now),
       squatTargetReps: squat.target,
       squatCount: squat.count,
       squatSuccess: squat.success,
@@ -332,7 +318,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       dumbbellSuccess: dumbbellExercise.success,
       dumbbellCompleted: dumbbellExercise.completed,
       dayType: todayDayType,
-      nowMs: nowMs(),
     })
     const merged = [...withoutToday, draftRecord]
     const snapshot = computeLatestFatigueSnapshot(merged, DEFAULT_PARAMS, BASE_TARGETS)
@@ -387,16 +372,12 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     if (feedbackTarget) scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
   }, [
     persistRequest,
-    plank.logged,
-    deadhang.logged,
+    plank.getRecord,
+    deadhang.getRecord,
     records,
     today,
-    plankTargetSec,
-    deadhangTargetSec,
     squat.target,
     pushup.target,
-    plank.result,
-    deadhang.result,
     squat.count,
     squat.success,
     pushup.count,

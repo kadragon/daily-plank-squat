@@ -805,3 +805,31 @@ test('Stored suspicious warning survives cancelling a first timed countdown', ()
   expect(view.container.querySelector('.summary-warning')).toBeTruthy()
   expect(happyWindow.localStorage.getItem('daily-records')).toBe(stored)
 })
+
+test('Saving during a plank rerun and cancelling it retain the earlier ratios and warning', async () => {
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+  seedTodayRecord({
+    plank: { target_sec: 60, actual_sec: 60, success: true, inactive_time_ratio: 0.7 },
+    deadhang: { target_sec: 30, actual_sec: 30, success: true, inactive_time_ratio: 0.2 },
+    inactive_time_ratio: 0.7,
+    flag_suspicious: true,
+  })
+  const view = render(<App initialView="plank" initialPlankState="IDLE" />)
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  fireEvent.click(getChip(view, '스쿼트'))
+  enterDoneReps(view, 'squat', '12')
+  const checkRecord = () => {
+    const [record] = readStoredRecords()
+    expect(record?.squat.actual_reps).toBe(12)
+    expect(record?.plank).toEqual({
+      target_sec: 60, actual_sec: 60, success: true, inactive_time_ratio: 0.7, cancelled: false,
+    })
+    expect(record?.deadhang.inactive_time_ratio).toBeCloseTo(0.2)
+    expect(record?.inactive_time_ratio).toBeCloseTo(0.7)
+    expect(record?.flag_suspicious).toBe(true)
+  }
+  await waitFor(checkRecord)
+  fireEvent.click(getChip(view, '플랭크'))
+  await longPress(view.getByRole('button', { name: '취소' }))
+  checkRecord()
+})
