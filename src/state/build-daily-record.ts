@@ -37,7 +37,7 @@ export function getCompleteSaveFeedbackTarget(reason: PersistReason): CompleteSa
   return null
 }
 
-export interface RepsResult {
+interface RepsResult {
   count: number
   target: number
   success: boolean

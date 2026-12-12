@@ -42,7 +42,7 @@ test('completing at zero reps records the target', () => {
   act(() => view.result.current.handleComplete())
 
   expect(completions).toEqual([20])
-  expect(view.result.current.record.count).toBe(20)
+  expect(view.result.current.count).toBe(20)
 })
 
 test('a count committed in the same tap as completion is kept, not replaced by the target', () => {
@@ -54,5 +54,5 @@ test('a count committed in the same tap as completion is kept, not replaced by t
   })
 
   expect(completions).toEqual([15])
-  expect(view.result.current.record.count).toBe(15)
+  expect(view.result.current.count).toBe(15)
 })

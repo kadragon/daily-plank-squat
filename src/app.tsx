@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import PlankTimer from './components/plank-timer'
 import RepsCounter from './components/reps-counter'
 import Settings from './components/settings'
@@ -257,10 +257,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   // Wake lock
   const wakeLockNotice = useWorkoutWakeLock(plank.state, deadhang.state, initialWakeLockNotice)
 
-  // Persistence effect
-  useEffect(() => {
-    if (persistRequest.id === 0) return
-    const feedbackTarget = getCompleteSaveFeedbackTarget(persistRequest.reason)
+  const persist = useEffectEvent((reason: PersistReason) => {
+    const feedbackTarget = getCompleteSaveFeedbackTarget(reason)
     const scheduleCompleteSaveFeedbackSuccess = (target: CompleteSaveFeedbackTarget) => {
       clearCompleteSaveFeedbackTimer()
       completeSaveFeedbackTimerRef.current = setTimeout(() => {
@@ -278,9 +276,9 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       plank: plank.getRecord(now),
       deadhang: deadhang.getRecord(now),
       records,
-      squat: squat.record,
-      pushup: pushup.record,
-      dumbbell: dumbbellExercise.record,
+      squat,
+      pushup,
+      dumbbell: dumbbellExercise,
     })
     const snapshotKey = JSON.stringify(record)
     if (snapshotKey === lastSavedSnapshotRef.current) {
@@ -302,17 +300,11 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     setSummary(summarizeDay(nextRecords, today))
     setSuspiciousSession(record.flag_suspicious)
     if (feedbackTarget) scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
-  }, [
-    persistRequest,
-    plank.getRecord,
-    deadhang.getRecord,
-    records,
-    today,
-    squat.record,
-    pushup.record,
-    dumbbellExercise.record,
-    clearCompleteSaveFeedbackTimer,
-  ])
+  })
+
+  useEffect(() => {
+    if (persistRequest.id !== 0) persist(persistRequest.reason)
+  }, [persistRequest])
 
   useEffect(() => () => {
     clearCompleteSaveFeedbackTimer()
@@ -327,10 +319,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     format: (value: number) => string
   }> = {
     plank: { actual: plank.result.actualSec, target: plankTargetSec, tomorrowTarget: tomorrowPlan.plank_target_sec, success: plank.result.success, finished: plank.logged, format: formatSeconds },
-    squat: { actual: squat.record.count, target: squat.record.target, tomorrowTarget: tomorrowPlan.squat_target_reps, success: squat.record.success, finished: squat.record.completed, format: formatReps },
-    pushup: { actual: pushup.record.count, target: pushup.record.target, tomorrowTarget: tomorrowPlan.pushup_target_reps, success: pushup.record.success, finished: pushup.record.completed, format: formatReps },
+    squat: { actual: squat.count, target: squat.target, tomorrowTarget: tomorrowPlan.squat_target_reps, success: squat.success, finished: squat.completed, format: formatReps },
+    pushup: { actual: pushup.count, target: pushup.target, tomorrowTarget: tomorrowPlan.pushup_target_reps, success: pushup.success, finished: pushup.completed, format: formatReps },
     deadhang: { actual: deadhang.result.actualSec, target: deadhangTargetSec, tomorrowTarget: tomorrowPlan.deadhang_target_sec, success: deadhang.result.success, finished: deadhang.logged, format: formatSeconds },
-    dumbbell: { actual: dumbbellExercise.record.count, target: dumbbellExercise.record.target, tomorrowTarget: tomorrowPlan.dumbbell_target_reps, success: dumbbellExercise.record.success, finished: dumbbellExercise.record.completed, format: formatReps },
+    dumbbell: { actual: dumbbellExercise.count, target: dumbbellExercise.target, tomorrowTarget: tomorrowPlan.dumbbell_target_reps, success: dumbbellExercise.success, finished: dumbbellExercise.completed, format: formatReps },
   }
 
   const todayCards: TodayExerciseCard[] = enabledExerciseViews.map((id) => {
@@ -379,11 +371,11 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           const squatSaveFeedback = completeSaveFeedback?.target === 'squat' ? completeSaveFeedback : null
           return (
             <SquatCounter
-              count={squat.record.count}
-              targetReps={squat.record.target}
-              showRecommendation={squat.record.completed}
+              count={squat.count}
+              targetReps={squat.target}
+              showRecommendation={squat.completed}
               tomorrowTargetReps={tomorrowPlan.squat_target_reps}
-              tomorrowDeltaReps={tomorrowPlan.squat_target_reps - squat.record.target}
+              tomorrowDeltaReps={tomorrowPlan.squat_target_reps - squat.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.squat_reason, 'squat')}
               saveFeedbackText={squatSaveFeedback?.text}
               saveFeedbackTone={squatSaveFeedback?.tone}
@@ -401,11 +393,11 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               title={REPS_COPY.pushupTitle}
               idPrefix="pushup"
               exerciseName={EXERCISE_LABEL.pushup}
-              count={pushup.record.count}
-              targetReps={pushup.record.target}
-              showRecommendation={pushup.record.completed}
+              count={pushup.count}
+              targetReps={pushup.target}
+              showRecommendation={pushup.completed}
               tomorrowTargetReps={tomorrowPlan.pushup_target_reps}
-              tomorrowDeltaReps={tomorrowPlan.pushup_target_reps - pushup.record.target}
+              tomorrowDeltaReps={tomorrowPlan.pushup_target_reps - pushup.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.pushup_reason, 'pushup')}
               saveFeedbackText={pushupSaveFeedback?.text}
               saveFeedbackTone={pushupSaveFeedback?.tone}
@@ -446,11 +438,11 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               title={REPS_COPY.dumbbellTitle}
               idPrefix="dumbbell"
               exerciseName={EXERCISE_LABEL.dumbbell}
-              count={dumbbellExercise.record.count}
-              targetReps={dumbbellExercise.record.target}
-              showRecommendation={dumbbellExercise.record.completed}
+              count={dumbbellExercise.count}
+              targetReps={dumbbellExercise.target}
+              showRecommendation={dumbbellExercise.completed}
               tomorrowTargetReps={tomorrowPlan.dumbbell_target_reps}
-              tomorrowDeltaReps={tomorrowPlan.dumbbell_target_reps - dumbbellExercise.record.target}
+              tomorrowDeltaReps={tomorrowPlan.dumbbell_target_reps - dumbbellExercise.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.dumbbell_reason, 'dumbbell')}
               saveFeedbackText={dumbbellSaveFeedback?.text}
               saveFeedbackTone={dumbbellSaveFeedback?.tone}
@@ -481,10 +473,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
             settings={appSettings}
             exerciseTargets={[
               { id: 'plank', label: EXERCISE_LABEL.plank, currentTarget: plankTargetSec, unit: SECONDS_UNIT },
-              { id: 'squat', label: EXERCISE_LABEL.squat, currentTarget: squat.record.target, unit: REPS_UNIT },
-              { id: 'pushup', label: EXERCISE_LABEL.pushup, currentTarget: pushup.record.target, unit: REPS_UNIT },
+              { id: 'squat', label: EXERCISE_LABEL.squat, currentTarget: squat.target, unit: REPS_UNIT },
+              { id: 'pushup', label: EXERCISE_LABEL.pushup, currentTarget: pushup.target, unit: REPS_UNIT },
               { id: 'deadhang', label: EXERCISE_LABEL.deadhang, currentTarget: deadhangTargetSec, unit: SECONDS_UNIT },
-              { id: 'dumbbell', label: EXERCISE_LABEL.dumbbell, currentTarget: dumbbellExercise.record.target, unit: REPS_UNIT },
+              { id: 'dumbbell', label: EXERCISE_LABEL.dumbbell, currentTarget: dumbbellExercise.target, unit: REPS_UNIT },
             ]}
             onToggleExercise={handleToggleExercise}
             onChangeTarget={handleSettingsTargetChange}

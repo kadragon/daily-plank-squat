@@ -596,7 +596,9 @@ test('Pushup complete click also shows save feedback lifecycle', async () => {
   })
 })
 
-test('Save failure on complete shows inline error feedback', async () => {
+test('A failed completion can be retried without changing the count', async () => {
+  const view = render(<App initialView="squat" />)
+  const completeButton = view.getByRole('button', { name: '스쿼트 완료' })
   const originalSetItem = happyWindow.localStorage.setItem
   Object.defineProperty(happyWindow.localStorage, 'setItem', {
     configurable: true,
@@ -606,9 +608,6 @@ test('Save failure on complete shows inline error feedback', async () => {
   })
 
   try {
-    const view = render(<App initialView="squat" />)
-    const completeButton = view.getByRole('button', { name: '스쿼트 완료' })
-
     fireEvent.click(completeButton)
 
     await waitFor(() => {
@@ -620,6 +619,11 @@ test('Save failure on complete shows inline error feedback', async () => {
       value: originalSetItem,
     })
   }
+
+  expect(readStoredRecords()).toHaveLength(0)
+  fireEvent.click(completeButton)
+  await waitFor(() => expect(view.getByText('방금 저장됨')).toBeTruthy())
+  expect(readStoredRecords()[0]?.squat_completed).toBe(true)
 })
 
 test('In-progress squat draft with reps does not show recommendation on reload', () => {
