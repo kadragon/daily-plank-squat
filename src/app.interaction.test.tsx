@@ -471,7 +471,7 @@ test('Tapping +1, +5 and −1 on the dumbbell screen updates the count and saves
   })
 })
 
-test('Squat complete shows recommendation', async () => {
+test('Squat complete shows the same recommendation before and after reload', async () => {
   const view = render(<App initialView="squat" />)
 
   expect(view.container.querySelector('.recommendation-note')).toBeNull()
@@ -480,6 +480,16 @@ test('Squat complete shows recommendation', async () => {
   await waitFor(() => {
     expect(view.container.querySelector('.recommendation-note')).toBeTruthy()
   })
+  const recommendation = view.container.querySelector('.recommendation-note')?.textContent
+  expect(recommendation).toBeTruthy()
+  const [saved] = readStoredRecords()
+  expect(saved?.fatigue).toBeGreaterThan(0)
+  expect(saved?.F_S).toBeGreaterThan(0)
+  view.unmount()
+
+  const restored = render(<App initialView="squat" />)
+  expect(restored.container.querySelector('.recommendation-note')?.textContent).toBe(recommendation)
+  expect(readStoredRecords()).toEqual([saved])
 })
 
 test('Pushup complete shows recommendation', async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   complete as completeSquatCounter,
   createSquatCounter,
@@ -6,7 +6,7 @@ import {
   type SquatCounter as DomainSquatCounter,
 } from '../models/squat-counter'
 import { computeSquatSuccess } from '../state/initial-state'
-import type { PersistReason } from '../state/build-daily-record'
+import type { PersistReason, RepsResult } from '../state/build-daily-record'
 
 export interface GoalAlertCallbacks {
   onProgress: (count: number, target: number) => void
@@ -24,10 +24,7 @@ export interface UseRepsExerciseOptions {
 }
 
 export interface UseRepsExerciseReturn {
-  count: number
-  target: number
-  success: boolean
-  completed: boolean
+  record: RepsResult
   counterRef: React.RefObject<DomainSquatCounter | null>
   setTarget: (value: number) => void
   handleDoneRepsChange: (rawValue: string) => void
@@ -92,11 +89,10 @@ export function useRepsExercise({
     requestPersist(persistReason)
   }, [target, goalAlerts, persistReason, requestPersist, onComplete])
 
+  const record = useMemo(() => ({ count, target, success, completed }), [count, target, success, completed])
+
   return {
-    count,
-    target,
-    success,
-    completed,
+    record,
     counterRef,
     setTarget: updateTarget,
     handleDoneRepsChange,

@@ -1,4 +1,30 @@
-import type { DailyRecord, DayType, ExerciseRecord } from '../types'
+import { BEGINNER_DAYS, computeDayType, computeLatestFatigueSnapshot, computeTomorrowPlan } from '../models/fatigue'
+import { addDaysToDateKey } from '../utils/date-key'
+import type { BaseTargets, DailyRecord, ExerciseRecord, FatigueParams, TomorrowPlan } from '../types'
+
+const BASE_TARGETS: BaseTargets = {
+  base_P: 60,
+  base_S: 20,
+  base_U: 15,
+  base_D: 30,
+  base_DB: 10,
+}
+
+const DEFAULT_PARAMS: FatigueParams = {
+  age: 30,
+  weight_kg: 70,
+  gender: 'other',
+}
+
+export function planForDate(records: DailyRecord[], date: string): TomorrowPlan {
+  return computeTomorrowPlan(records, DEFAULT_PARAMS, BASE_TARGETS, date)
+}
+
+export function summarizeDay(records: DailyRecord[], today: string) {
+  const todayRecord = records.find((record) => record.date === today) ?? null
+  const tomorrowPlan = planForDate(records, addDaysToDateKey(today, 1))
+  return { records, todayRecord, tomorrowPlan, overloadWarning: todayRecord !== null && tomorrowPlan.overload_warning }
+}
 
 export type PersistReason = 'general' | 'squat-complete' | 'pushup-complete' | 'dumbbell-complete'
 export type CompleteSaveFeedbackTarget = 'squat' | 'pushup' | 'dumbbell'
@@ -11,54 +37,39 @@ export function getCompleteSaveFeedbackTarget(reason: PersistReason): CompleteSa
   return null
 }
 
-export interface BuildDailyRecordInput {
+export interface RepsResult {
+  count: number
+  target: number
+  success: boolean
+  completed: boolean
+}
+
+interface BuildDailyRecordInput {
   today: string
+  records: DailyRecord[]
   plank: Required<ExerciseRecord>
   deadhang: Required<ExerciseRecord>
-  squatTargetReps: number
-  squatCount: number
-  squatSuccess: boolean
-  squatCompleted: boolean
-  pushupTargetReps: number
-  pushupCount: number
-  pushupSuccess: boolean
-  pushupCompleted: boolean
-  dumbbellTargetReps: number
-  dumbbellCount: number
-  dumbbellSuccess: boolean
-  dumbbellCompleted: boolean
-  dayType: DayType
+  squat: RepsResult
+  pushup: RepsResult
+  dumbbell: RepsResult
 }
 
-export interface BuildDailyRecordResult {
-  draftRecord: DailyRecord
-  inactiveTimeRatio: number
-  flagSuspicious: boolean
+function repsRecord({ target, count, success }: RepsResult) {
+  return { target_reps: target, actual_reps: count, success }
 }
 
-export function buildDailyRecord(input: BuildDailyRecordInput): BuildDailyRecordResult {
+export function buildDailyRecord(input: BuildDailyRecordInput) {
+  const history = input.records.filter((record) => record.date !== input.today)
   const inactiveTimeRatio = Math.max(input.plank.inactive_time_ratio, input.deadhang.inactive_time_ratio)
   const flagSuspicious = inactiveTimeRatio > 0.5
 
-  const draftRecord: DailyRecord = {
+  const record: DailyRecord = {
     date: input.today,
     plank: input.plank,
-    squat: {
-      target_reps: input.squatTargetReps,
-      actual_reps: input.squatCount,
-      success: input.squatSuccess,
-    },
-    pushup: {
-      target_reps: input.pushupTargetReps,
-      actual_reps: input.pushupCount,
-      success: input.pushupSuccess,
-    },
+    squat: repsRecord(input.squat),
+    pushup: repsRecord(input.pushup),
     deadhang: input.deadhang,
-    dumbbell: {
-      target_reps: input.dumbbellTargetReps,
-      actual_reps: input.dumbbellCount,
-      success: input.dumbbellSuccess,
-    },
+    dumbbell: repsRecord(input.dumbbell),
     fatigue: 0,
     F_P: 0,
     F_S: 0,
@@ -68,11 +79,20 @@ export function buildDailyRecord(input: BuildDailyRecordInput): BuildDailyRecord
     F_total_raw: 0,
     inactive_time_ratio: inactiveTimeRatio,
     flag_suspicious: flagSuspicious,
-    squat_completed: input.squatCompleted,
-    pushup_completed: input.pushupCompleted,
-    dumbbell_completed: input.dumbbellCompleted,
-    day_type: input.dayType,
+    squat_completed: input.squat.completed,
+    pushup_completed: input.pushup.completed,
+    dumbbell_completed: input.dumbbell.completed,
+    day_type: computeDayType(history, input.today, history.length < BEGINNER_DAYS),
   }
 
-  return { draftRecord, inactiveTimeRatio, flagSuspicious }
+  const records = [...history, record].toSorted((a, b) => a.date.localeCompare(b.date))
+  const snapshot = computeLatestFatigueSnapshot(records, DEFAULT_PARAMS, BASE_TARGETS)
+  record.fatigue = snapshot.fatigue
+  record.F_P = snapshot.F_P
+  record.F_S = snapshot.F_S
+  record.F_U = snapshot.F_U
+  record.F_D = snapshot.F_D
+  record.F_DB = snapshot.F_DB
+  record.F_total_raw = snapshot.F_total_raw
+  return { record, records }
 }
