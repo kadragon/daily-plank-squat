@@ -980,3 +980,60 @@ test.each([
   fireEvent.click(view.getByRole('button', { name: '재개' }))
   expect(view.container.querySelector('.plank-timer--running')).toBeTruthy()
 })
+
+test.each([
+  ['플랭크', '스쿼트', 'plank'],
+  ['데드행', '스쿼트', 'deadhang'],
+] as const)('%s cannot be turned off in settings while running or paused, and can once it is cancelled', async (label, otherLabel, initialView) => {
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+  const view = render(<App initialView={initialView} />)
+  const getToggle = (name: string) => view.getByRole('checkbox', { name: `${name} 활성화` }) as HTMLInputElement
+  const reopenExercise = () => {
+    fireEvent.click(getTab(view, '오늘 운동'))
+    fireEvent.click(view.getByRole('button', { name: new RegExp(`^${label} 열기`) }))
+  }
+  const expectLocked = () => {
+    fireEvent.click(getTab(view, '설정'))
+    fireEvent.click(getToggle(label))
+    expect(getToggle(label).checked).toBe(true)
+    expect(getToggle(label).disabled).toBe(true)
+    expect(getToggle(label).getAttribute('aria-describedby')).toBe(view.getByText('진행 중인 운동은 끝낸 뒤에 끌 수 있습니다.').id)
+  }
+
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  expectLocked()
+  fireEvent.click(getToggle(otherLabel))
+  expect(getToggle(otherLabel).checked).toBe(false)
+
+  reopenExercise()
+  fireEvent.click(view.getByRole('button', { name: '일시정지' }))
+  expectLocked()
+
+  reopenExercise()
+  await longPress(view.getByRole('button', { name: '취소' }))
+  fireEvent.click(getTab(view, '설정'))
+  expect(view.queryByText('진행 중인 운동은 끝낸 뒤에 끌 수 있습니다.')).toBeNull()
+  fireEvent.click(getToggle(label))
+  expect(getToggle(label).checked).toBe(false)
+})
+
+test.each([
+  ['플랭크', 'plank'],
+  ['데드행', 'deadhang'],
+] as const)('%s cannot be turned off in settings while counting down, and can once the countdown is cancelled', (label, initialView) => {
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 5 }))
+  const view = render(<App initialView={initialView} />)
+  const getToggle = () => view.getByRole('checkbox', { name: `${label} 활성화` }) as HTMLInputElement
+
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  fireEvent.click(getTab(view, '설정'))
+  fireEvent.click(getToggle())
+  expect(getToggle().checked).toBe(true)
+
+  fireEvent.click(getTab(view, '오늘 운동'))
+  fireEvent.click(view.getByRole('button', { name: new RegExp(`^${label} 열기`) }))
+  fireEvent.click(view.getByRole('button', { name: '취소' }))
+  fireEvent.click(getTab(view, '설정'))
+  fireEvent.click(getToggle())
+  expect(getToggle().checked).toBe(false)
+})

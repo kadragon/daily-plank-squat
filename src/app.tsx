@@ -140,6 +140,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   const plankActive = plank.state === 'RUNNING' || plank.state === 'COUNTDOWN'
   const deadhangActive = deadhang.state === 'RUNNING' || deadhang.state === 'COUNTDOWN'
 
+  // Turning off an unfinished exercise would hide its timer while it keeps running and blocks the other one.
+  const plankUnfinished = plankActive || plank.state === 'PAUSED'
+  const deadhangUnfinished = deadhangActive || deadhang.state === 'PAUSED'
+
   const handlePlankStart = useCallback(() => {
     if (deadhangActive) return
     plank.handleStart()
@@ -476,10 +480,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           <Settings
             settings={appSettings}
             exerciseTargets={[
-              { id: 'plank', label: EXERCISE_LABEL.plank, currentTarget: plankTargetSec, unit: SECONDS_UNIT },
+              { id: 'plank', label: EXERCISE_LABEL.plank, currentTarget: plankTargetSec, unit: SECONDS_UNIT, unfinished: plankUnfinished },
               { id: 'squat', label: EXERCISE_LABEL.squat, currentTarget: squat.target, unit: REPS_UNIT },
               { id: 'pushup', label: EXERCISE_LABEL.pushup, currentTarget: pushup.target, unit: REPS_UNIT },
-              { id: 'deadhang', label: EXERCISE_LABEL.deadhang, currentTarget: deadhangTargetSec, unit: SECONDS_UNIT },
+              { id: 'deadhang', label: EXERCISE_LABEL.deadhang, currentTarget: deadhangTargetSec, unit: SECONDS_UNIT, unfinished: deadhangUnfinished },
               { id: 'dumbbell', label: EXERCISE_LABEL.dumbbell, currentTarget: dumbbellExercise.target, unit: REPS_UNIT },
             ]}
             onToggleExercise={handleToggleExercise}
