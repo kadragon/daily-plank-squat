@@ -37,16 +37,14 @@ export function getCompleteSaveFeedbackTarget(reason: PersistReason): CompleteSa
   return null
 }
 
-interface RepsResult {
+export interface RepsResult {
   count: number
   target: number
   success: boolean
   completed: boolean
 }
 
-interface BuildDailyRecordInput {
-  today: string
-  records: DailyRecord[]
+export interface DaySlots {
   plank: Required<ExerciseRecord>
   deadhang: Required<ExerciseRecord>
   squat: RepsResult
@@ -54,12 +52,19 @@ interface BuildDailyRecordInput {
   dumbbell: RepsResult
 }
 
+interface BuildDailyRecordInput extends DaySlots {
+  today: string
+  records: DailyRecord[]
+}
+
 function repsRecord({ target, count, success }: RepsResult) {
   return { target_reps: target, actual_reps: count, success }
 }
 
 export function buildDailyRecord(input: BuildDailyRecordInput) {
-  const history = input.records.filter((record) => record.date !== input.today)
+  // A hold that ran past midnight is saved to its own day after the next day may already have a record.
+  const history = input.records.filter((record) => record.date < input.today)
+  const later = input.records.filter((record) => record.date > input.today)
   const inactiveTimeRatio = Math.max(input.plank.inactive_time_ratio, input.deadhang.inactive_time_ratio)
   const flagSuspicious = inactiveTimeRatio > 0.5
 
@@ -85,8 +90,7 @@ export function buildDailyRecord(input: BuildDailyRecordInput) {
     day_type: computeDayType(history, input.today, history.length < BEGINNER_DAYS),
   }
 
-  const records = [...history, record].toSorted((a, b) => a.date.localeCompare(b.date))
-  const snapshot = computeLatestFatigueSnapshot(records, DEFAULT_PARAMS, BASE_TARGETS)
+  const snapshot = computeLatestFatigueSnapshot([...history, record], DEFAULT_PARAMS, BASE_TARGETS)
   record.fatigue = snapshot.fatigue
   record.F_P = snapshot.F_P
   record.F_S = snapshot.F_S
@@ -94,5 +98,5 @@ export function buildDailyRecord(input: BuildDailyRecordInput) {
   record.F_D = snapshot.F_D
   record.F_DB = snapshot.F_DB
   record.F_total_raw = snapshot.F_total_raw
-  return { record, records }
+  return { record, records: [...history, record, ...later].toSorted((a, b) => a.date.localeCompare(b.date)) }
 }

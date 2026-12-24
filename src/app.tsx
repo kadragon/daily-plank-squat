@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import PlankTimer from './components/plank-timer'
 import RepsCounter from './components/reps-counter'
 import Settings from './components/settings'
@@ -21,10 +22,11 @@ import {
   resolveView,
 } from './models/navigation'
 import { TabIcon } from './components/tab-icon'
-import { loadWorkoutHistoryRecords, saveRecord } from './storage/daily-record'
+import { loadAllRecords, loadWorkoutHistoryRecords, saveRecord } from './storage/daily-record'
 import { buildHealthPayload, buildShortcutRunUrl } from './integrations/apple-health-shortcut'
 import {
   APP_COPY,
+  DAY_COPY,
   DETAIL_COPY,
   EXERCISE_LABEL,
   REPS_COPY,
@@ -37,20 +39,30 @@ import {
   formatTomorrowRecommendation,
   getRecommendationReasonText,
 } from './locales/ko'
-import { loadSettings, saveSettings, type AppSettings, type ExerciseId } from './storage/settings'
+import { ALL_EXERCISES, loadSettings, saveSettings, type AppSettings, type ExerciseId } from './storage/settings'
 import {
   createInitialAppState,
   computeSquatSuccess,
 } from './state/initial-state'
 import {
-  buildDailyRecord,
   summarizeDay,
   getCompleteSaveFeedbackTarget,
+  type DaySlots,
   type PersistReason,
+  type RepsResult,
   type CompleteSaveFeedbackTarget,
   type SaveFeedbackTone,
 } from './state/build-daily-record'
-import type { PlankState } from './types'
+import {
+  createDayLedger,
+  rollToDay,
+  saveOpenDays,
+  setTodayTarget,
+  type DayLedger,
+  type DayRoll,
+} from './state/day-ledger'
+import type { DailyRecord, PlankState } from './types'
+import { getTodayDateKey } from './utils/date-key'
 import { nowMs } from './utils/now-ms'
 
 export { computeSquatSuccess }
@@ -62,15 +74,39 @@ interface AppProps {
 }
 
 const APPLE_HEALTH_SHORTCUT_NAME = 'DailyPlankSquatToHealth'
+interface ExerciseProgress {
+  actual: number
+  target: number
+  tomorrowTarget: number
+  success: boolean
+  finished: boolean
+  format: (value: number) => string
+}
+
+const DAY_CHECK_INTERVAL_MS = 30_000
+
+function toRepsResult({ count, target, success, completed }: RepsResult): RepsResult {
+  return { count, target, success, completed }
+}
 
 export default function App({ initialView = 'today', initialPlankState, initialWakeLockNotice }: AppProps) {
   const [initial] = useState(() => createInitialAppState(initialPlankState))
-  const { today } = initial
-
   const goalAlertsRef = useRef(createGoalAlerts(() => playGoalFeedback()))
   const lastSavedSnapshotRef = useRef('')
 
-  const [{ records, todayRecord, tomorrowPlan, overloadWarning }, setSummary] = useState(initial.summary)
+  const [ledger, setLedger] = useState(() => createDayLedger(initial))
+  // Saves and day changes can follow each other before a render, so both read the ledger from here.
+  const ledgerRef = useRef(ledger)
+  const commitLedger = useCallback((next: DayLedger) => {
+    ledgerRef.current = next
+    setLedger(next)
+  }, [])
+  const { today } = ledger
+  const { todayRecord, tomorrowPlan, overloadWarning } = useMemo(
+    () => summarizeDay(ledger.records, ledger.today),
+    [ledger.records, ledger.today],
+  )
+  const [lateNotice, setLateNotice] = useState<{ id: ExerciseId, text: string } | null>(null)
   const [appSettings, setAppSettings] = useState<AppSettings>(() => loadSettings())
   const enabledExerciseViews = useMemo(() => getEnabledExerciseViews(appSettings), [appSettings])
   const [view, setView] = useState<AppView>(() => resolveView(initialView, appSettings))
@@ -78,7 +114,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   const [plankTargetSec, setPlankTargetSec] = useState(initial.plankTargetSec)
   const [deadhangTargetSec, setDeadhangTargetSec] = useState(initial.deadhangTargetSec)
-  const fatigue = todayRecord?.fatigue ?? initial.fatigue
+  const fatigue = todayRecord?.fatigue ?? ledger.plannedFatigue
   const suspiciousSession = todayRecord?.flag_suspicious ?? false
   const [healthExportHint, setHealthExportHint] = useState('')
   const summaryHealthHint = healthExportHint || (suspiciousSession ? APP_COPY.suspiciousExportHint : '')
@@ -105,6 +141,22 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     setPersistRequest((current) => ({ id: current.id + 1, reason }))
   }, [])
 
+  // Exercises changed since the last save; they decide which day's record is written.
+  const touchedRef = useRef(new Set<ExerciseId>())
+  const persistExercise = useMemo(() => {
+    const forExercise = (id: ExerciseId) => (reason?: PersistReason) => {
+      touchedRef.current.add(id)
+      requestPersist(reason)
+    }
+    return {
+      plank: forExercise('plank'),
+      squat: forExercise('squat'),
+      pushup: forExercise('pushup'),
+      deadhang: forExercise('deadhang'),
+      dumbbell: forExercise('dumbbell'),
+    }
+  }, [requestPersist])
+
   // Timed exercise goal alert callbacks
   const onPlankProgressSeconds = useCallback((elapsedSec: number) => {
     goalAlertsRef.current.onPlankProgress(elapsedSec, plankTargetSec)
@@ -124,7 +176,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     targetSec: plankTargetSec,
     countdownSec: appSettings.countdownSec,
     onProgressSeconds: onPlankProgressSeconds,
-    requestPersist,
+    requestPersist: persistExercise.plank,
   })
 
   const deadhang = useTimedExercise({
@@ -136,7 +188,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     targetSec: deadhangTargetSec,
     countdownSec: appSettings.countdownSec,
     onProgressSeconds: onDeadhangProgressSeconds,
-    requestPersist,
+    requestPersist: persistExercise.deadhang,
   })
 
   // Mutual exclusion: only one timed exercise can run at a time
@@ -149,6 +201,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   const handlePlankStart = useCallback(() => {
     if (deadhangActive) return
+    setLateNotice(null)
     plank.handleStart()
   }, [deadhangActive, plank.handleStart])
 
@@ -159,6 +212,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   const handleDeadhangStart = useCallback(() => {
     if (plankActive) return
+    setLateNotice(null)
     deadhang.handleStart()
   }, [plankActive, deadhang.handleStart])
 
@@ -203,7 +257,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialCompleted: initial.squatCompleted,
     goalAlerts: squatGoalAlerts,
     persistReason: 'squat-complete',
-    requestPersist,
+    requestPersist: persistExercise.squat,
     onComplete: onSquatComplete,
   })
 
@@ -214,7 +268,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialCompleted: initial.pushupCompleted,
     goalAlerts: pushupGoalAlerts,
     persistReason: 'pushup-complete',
-    requestPersist,
+    requestPersist: persistExercise.pushup,
     onComplete: onPushupComplete,
   })
 
@@ -225,7 +279,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialCompleted: initial.dumbbellCompleted,
     goalAlerts: dumbbellGoalAlerts,
     persistReason: 'dumbbell-complete',
-    requestPersist,
+    requestPersist: persistExercise.dumbbell,
     onComplete: onDumbbellComplete,
   })
 
@@ -258,13 +312,20 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   }
 
   function handleSettingsTargetChange(id: ExerciseId, value: number) {
-    switch (id) {
-      case 'plank': setPlankTargetSec(value); requestPersist('settings-target'); break
-      case 'squat': squat.setTarget(value); requestPersist('settings-target'); break
-      case 'pushup': pushup.setTarget(value); requestPersist('settings-target'); break
-      case 'deadhang': setDeadhangTargetSec(value); requestPersist('settings-target'); break
-      case 'dumbbell': dumbbellExercise.setTarget(value); requestPersist('settings-target'); break
+    // The exercise is still finishing an earlier day, whose target must not change any more.
+    if (isLate(id)) {
+      commitLedger(setTodayTarget(ledgerRef.current, id, value))
+      requestPersist('settings-target')
+      return
     }
+    switch (id) {
+      case 'plank': setPlankTargetSec(value); break
+      case 'squat': squat.setTarget(value); break
+      case 'pushup': pushup.setTarget(value); break
+      case 'deadhang': setDeadhangTargetSec(value); break
+      case 'dumbbell': dumbbellExercise.setTarget(value); break
+    }
+    persistExercise[id]('settings-target')
   }
 
   // Swipe navigation
@@ -272,6 +333,78 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   // Wake lock
   const wakeLockNotice = useWorkoutWakeLock(plank.state, deadhang.state, initialWakeLockNotice)
+
+  function isLate(id: ExerciseId): boolean {
+    return ledger.owners[id] !== today
+  }
+
+  function getLiveSlots(): DaySlots {
+    const now = nowMs()
+    return {
+      plank: plank.getRecord(now),
+      squat: toRepsResult(squat),
+      pushup: toRepsResult(pushup),
+      deadhang: deadhang.getRecord(now),
+      dumbbell: toRepsResult(dumbbellExercise),
+    }
+  }
+
+  function rollDay(from: DayLedger): DayRoll | null {
+    const inProgress = {
+      plank: plankUnfinished,
+      squat: squat.isSetInProgress(),
+      pushup: pushup.isSetInProgress(),
+      deadhang: deadhangUnfinished,
+      dumbbell: dumbbellExercise.isSetInProgress(),
+    }
+    return rollToDay(from, getLiveSlots(), inProgress, getTodayDateKey(), loadAllRecords)
+  }
+
+  function applyDayRoll({ ledger: next, restart }: DayRoll) {
+    commitLedger(next)
+    setHealthExportHint('')
+    const slots = next.slots[next.today]
+    for (const id of restart) {
+      goalAlertsRef.current.reset(id)
+      switch (id) {
+        case 'plank': plank.restart(slots.plank); setPlankTargetSec(slots.plank.target_sec); break
+        case 'squat': squat.restart(slots.squat); break
+        case 'pushup': pushup.restart(slots.pushup); break
+        case 'deadhang': deadhang.restart(slots.deadhang); setDeadhangTargetSec(slots.deadhang.target_sec); break
+        case 'dumbbell': dumbbellExercise.restart(slots.dumbbell); break
+      }
+    }
+  }
+
+  const checkDay = useEffectEvent(() => {
+    const roll = rollDay(ledgerRef.current)
+    if (roll) applyDayRoll(roll)
+  })
+
+  // The app can stay open past midnight, often in the background, so the date it opened on goes stale.
+  useEffect(() => {
+    const check = () => flushSync(() => checkDay())
+    const intervalId = setInterval(check, DAY_CHECK_INTERVAL_MS)
+    // Checked ahead of the app's own handlers, so whatever the user starts now belongs to the current day.
+    const events = ['visibilitychange', 'pointerdown', 'keydown', 'click'] as const
+    for (const type of events) document.addEventListener(type, check, { capture: true })
+    return () => {
+      clearInterval(intervalId)
+      for (const type of events) document.removeEventListener(type, check, { capture: true })
+    }
+  }, [])
+
+  function storeRecord(record: DailyRecord): boolean {
+    const snapshotKey = JSON.stringify(record)
+    if (snapshotKey === lastSavedSnapshotRef.current) return true
+    try {
+      saveRecord(record)
+    } catch {
+      return false
+    }
+    lastSavedSnapshotRef.current = snapshotKey
+    return true
+  }
 
   const persist = useEffectEvent((reason: PersistReason) => {
     const feedbackTarget = getCompleteSaveFeedbackTarget(reason)
@@ -286,38 +419,35 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       }, 120)
     }
 
-    const now = nowMs()
-    const { record, records: nextRecords } = buildDailyRecord({
-      today,
-      plank: plank.getRecord(now),
-      deadhang: deadhang.getRecord(now),
-      records,
-      squat,
-      pushup,
-      dumbbell: dumbbellExercise,
-    })
-    const snapshotKey = JSON.stringify(record)
-    if (snapshotKey === lastSavedSnapshotRef.current) {
-      setTargetUnsaved(false)
-      if (feedbackTarget) scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
-      return
-    }
+    const before = ledgerRef.current
+    const touched = [...touchedRef.current]
+    touchedRef.current.clear()
+    const saved = saveOpenDays(before, getLiveSlots(), touched, storeRecord)
 
-    try {
-      saveRecord(record)
-    } catch {
-      if (reason === 'settings-target') setTargetUnsaved(true)
-      if (feedbackTarget) {
+    if (!saved.unsaved.includes(saved.today)) setTargetUnsaved(false)
+    else if (reason === 'settings-target') setTargetUnsaved(true)
+
+    if (feedbackTarget) {
+      if (saved.unsaved.includes(before.owners[feedbackTarget])) {
         clearCompleteSaveFeedbackTimer()
         setCompleteSaveFeedback({ target: feedbackTarget, text: SAVE_FEEDBACK.failed, tone: 'error' })
+      } else {
+        scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
       }
+    }
+
+    const roll = rollDay(saved)
+    if (!roll) {
+      commitLedger(saved)
       return
     }
-    lastSavedSnapshotRef.current = snapshotKey
-    setTargetUnsaved(false)
-
-    setSummary(summarizeDay(nextRecords, today))
-    if (feedbackTarget) scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
+    applyDayRoll(roll)
+    // The finished exercise now shows the new day, so say where its result went.
+    const finished = touched.find((id) => roll.restart.includes(id))
+    if (!finished) return
+    const startDay = before.owners[finished]
+    const text = saved.unsaved.includes(startDay) ? DAY_COPY.startDayNotSaved : DAY_COPY.savedToStartDay(startDay)
+    setLateNotice({ id: finished, text })
   })
 
   useEffect(() => {
@@ -328,20 +458,27 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     clearCompleteSaveFeedbackTimer()
   }, [clearCompleteSaveFeedbackTimer])
 
-  const exerciseProgress: Record<ExerciseId, {
-    actual: number
-    target: number
-    tomorrowTarget: number
-    success: boolean
-    finished: boolean
-    format: (value: number) => string
-  }> = {
+  const exerciseProgress: Record<ExerciseId, ExerciseProgress> = {
     plank: { actual: plank.result.actualSec, target: plankTargetSec, tomorrowTarget: tomorrowPlan.plank_target_sec, success: plank.result.success, finished: plank.logged, format: formatSeconds },
     squat: { actual: squat.count, target: squat.target, tomorrowTarget: tomorrowPlan.squat_target_reps, success: squat.success, finished: squat.completed, format: formatReps },
     pushup: { actual: pushup.count, target: pushup.target, tomorrowTarget: tomorrowPlan.pushup_target_reps, success: pushup.success, finished: pushup.completed, format: formatReps },
     deadhang: { actual: deadhang.result.actualSec, target: deadhangTargetSec, tomorrowTarget: tomorrowPlan.deadhang_target_sec, success: deadhang.result.success, finished: deadhang.logged, format: formatSeconds },
     dumbbell: { actual: dumbbellExercise.count, target: dumbbellExercise.target, tomorrowTarget: tomorrowPlan.dumbbell_target_reps, success: dumbbellExercise.success, finished: dumbbellExercise.completed, format: formatReps },
   }
+  // An exercise still finishing an earlier day shows that day only on its own screen.
+  const todaySlots = ledger.slots[today]
+  for (const id of ALL_EXERCISES) {
+    if (!isLate(id)) continue
+    const slot = todaySlots[id]
+    exerciseProgress[id] = {
+      ...exerciseProgress[id],
+      ...('target_sec' in slot
+        ? { actual: slot.actual_sec, target: slot.target_sec, success: slot.success, finished: slot.actual_sec > 0 }
+        : { actual: slot.count, target: slot.target, success: slot.success, finished: slot.completed }),
+    }
+  }
+
+  const showLateNotice = lateNotice !== null && lateNotice.id === view && exerciseProgress[lateNotice.id].actual === 0
 
   const todayCards: TodayExerciseCard[] = enabledExerciseViews.map((id) => {
     const { actual, target, tomorrowTarget, success, finished, format } = exerciseProgress[id]
@@ -391,7 +528,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
             <SquatCounter
               count={squat.count}
               targetReps={squat.target}
-              showRecommendation={squat.completed}
+              showRecommendation={squat.completed && !isLate('squat')}
               tomorrowTargetReps={tomorrowPlan.squat_target_reps}
               tomorrowDeltaReps={tomorrowPlan.squat_target_reps - squat.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.squat_reason, 'squat')}
@@ -399,6 +536,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               saveFeedbackTone={squatSaveFeedback?.tone}
               onDoneRepsChange={squat.handleDoneRepsChange}
               onComplete={squat.handleComplete}
+              onEditing={squat.noteActivity}
+              day={ledger.owners.squat}
             />
           )
         }
@@ -413,7 +552,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               exerciseName={EXERCISE_LABEL.pushup}
               count={pushup.count}
               targetReps={pushup.target}
-              showRecommendation={pushup.completed}
+              showRecommendation={pushup.completed && !isLate('pushup')}
               tomorrowTargetReps={tomorrowPlan.pushup_target_reps}
               tomorrowDeltaReps={tomorrowPlan.pushup_target_reps - pushup.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.pushup_reason, 'pushup')}
@@ -421,6 +560,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               saveFeedbackTone={pushupSaveFeedback?.tone}
               onDoneRepsChange={pushup.handleDoneRepsChange}
               onComplete={pushup.handleComplete}
+              onEditing={pushup.noteActivity}
+              day={ledger.owners.pushup}
             />
           )
         }
@@ -458,7 +599,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               exerciseName={EXERCISE_LABEL.dumbbell}
               count={dumbbellExercise.count}
               targetReps={dumbbellExercise.target}
-              showRecommendation={dumbbellExercise.completed}
+              showRecommendation={dumbbellExercise.completed && !isLate('dumbbell')}
               tomorrowTargetReps={tomorrowPlan.dumbbell_target_reps}
               tomorrowDeltaReps={tomorrowPlan.dumbbell_target_reps - dumbbellExercise.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.dumbbell_reason, 'dumbbell')}
@@ -466,6 +607,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               saveFeedbackTone={dumbbellSaveFeedback?.tone}
               onDoneRepsChange={dumbbellExercise.handleDoneRepsChange}
               onComplete={dumbbellExercise.handleComplete}
+              onEditing={dumbbellExercise.noteActivity}
+              day={ledger.owners.dumbbell}
             />
           )
         }
@@ -490,15 +633,16 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           <Settings
             settings={appSettings}
             exerciseTargets={[
-              { id: 'plank', label: EXERCISE_LABEL.plank, currentTarget: plankTargetSec, unit: SECONDS_UNIT, unfinished: plankUnfinished },
-              { id: 'squat', label: EXERCISE_LABEL.squat, currentTarget: squat.target, unit: REPS_UNIT },
-              { id: 'pushup', label: EXERCISE_LABEL.pushup, currentTarget: pushup.target, unit: REPS_UNIT },
-              { id: 'deadhang', label: EXERCISE_LABEL.deadhang, currentTarget: deadhangTargetSec, unit: SECONDS_UNIT, unfinished: deadhangUnfinished },
-              { id: 'dumbbell', label: EXERCISE_LABEL.dumbbell, currentTarget: dumbbellExercise.target, unit: REPS_UNIT },
+              { id: 'plank', label: EXERCISE_LABEL.plank, currentTarget: exerciseProgress.plank.target, unit: SECONDS_UNIT, unfinished: plankUnfinished },
+              { id: 'squat', label: EXERCISE_LABEL.squat, currentTarget: exerciseProgress.squat.target, unit: REPS_UNIT },
+              { id: 'pushup', label: EXERCISE_LABEL.pushup, currentTarget: exerciseProgress.pushup.target, unit: REPS_UNIT },
+              { id: 'deadhang', label: EXERCISE_LABEL.deadhang, currentTarget: exerciseProgress.deadhang.target, unit: SECONDS_UNIT, unfinished: deadhangUnfinished },
+              { id: 'dumbbell', label: EXERCISE_LABEL.dumbbell, currentTarget: exerciseProgress.dumbbell.target, unit: REPS_UNIT },
             ]}
             onToggleExercise={handleToggleExercise}
             onChangeTarget={handleSettingsTargetChange}
             onChangeCountdownSec={(value) => applySettings({ ...appSettings, countdownSec: value })}
+            day={today}
             saveFailed={settingsUnsaved || targetUnsaved}
             onRestored={() => window.location.reload()}
           />
@@ -551,6 +695,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           <div className={`view-stage${isScrollableView(view) ? ' view-stage--scrollable' : ''}`}>
             {renderView()}
           </div>
+          {showLateNotice ? <div className="wake-lock-notice" role="status">{lateNotice.text}</div> : null}
         </main>
         <nav className="nav app-tabbar" aria-label={APP_COPY.navLabel} data-swipe-ignore="true">
           {TAB_ITEMS.map((item) => (

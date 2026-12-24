@@ -1,7 +1,8 @@
-import { afterEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Window } from 'happy-dom'
 import App from './app'
+import { planForDate } from './state/build-daily-record'
 import type { DailyRecord } from './types'
 import { getTodayDateKey } from './utils/date-key'
 
@@ -1205,4 +1206,216 @@ test.each([
   fireEvent.click(getTab(view, '설정'))
   fireEvent.click(getToggle())
   expect(getToggle().checked).toBe(false)
+})
+
+describe('App left open past midnight', () => {
+  const FIRST_DAY = '2026-01-05'
+  const NEXT_DAY = '2026-01-06'
+  let skippedMs = 0
+  let nowSpy: ReturnType<typeof spyOn>
+
+  beforeEach(() => {
+    happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+    skippedMs = 0
+    const realNow = performance.now.bind(performance)
+    nowSpy = spyOn(performance, 'now').mockImplementation(() => realNow() + skippedMs)
+    setClock(FIRST_DAY, '23:58')
+  })
+
+  afterEach(() => {
+    cleanup()
+    nowSpy.mockRestore()
+    setSystemTime()
+  })
+
+  function setClock(date: string, time: string) {
+    setSystemTime(new Date(`${date}T${time}:00`))
+  }
+
+  /** A real tap: the press reaches the app before the click does. */
+  function tap(element: Element) {
+    fireEvent.pointerDown(element, { pointerId: 3, button: 0, pointerType: 'touch' })
+    fireEvent.pointerUp(element, { pointerId: 3, button: 0, pointerType: 'touch' })
+    fireEvent.click(element)
+  }
+
+  function returnToApp() {
+    fireEvent(document, new Event('visibilitychange'))
+  }
+
+  function storedRecord(date: string): DailyRecord {
+    const matches = readStoredRecords().filter((record) => record.date === date)
+    expect(matches).toHaveLength(1)
+    return matches[0] as DailyRecord
+  }
+
+  function setTarget(view: ReturnType<typeof render>, id: string, value: string) {
+    const input = view.container.querySelector(`#settings-target-${id}`) as HTMLInputElement
+    fireEvent.pointerDown(input)
+    fireEvent.input(input, { target: { value } })
+    fireEvent.blur(input)
+  }
+
+  const openChip = (view: ReturnType<typeof render>, name: string) =>
+    tap(view.container.querySelector('.detail-header__chips')?.querySelectorAll('button')[
+      ['플랭크', '스쿼트', '푸시업', '데드행', '덤벨 컬'].indexOf(name)
+    ] as Element)
+
+  const countLabel = (count: number) => new RegExp(`^완료 횟수 ${count}회`)
+
+  test('A target changed the next morning is saved to the new day and yesterday stays as it was', () => {
+    const view = render(<App initialView="settings" />)
+    setTarget(view, 'squat', '24')
+    const firstDay = storedRecord(FIRST_DAY)
+
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+    setTarget(view, 'squat', '31')
+
+    expect(storedRecord(FIRST_DAY)).toEqual(firstDay)
+    expect(storedRecord(NEXT_DAY).squat.target_reps).toBe(31)
+  })
+
+  test('A finished day gives way to an empty new day with its own planned targets', () => {
+    setClock(FIRST_DAY, '20:00')
+    const view = render(<App initialView="squat" />)
+    tap(view.getByRole('button', { name: '스쿼트 완료' }))
+    const firstDay = storedRecord(FIRST_DAY)
+    expect(firstDay.squat_completed).toBe(true)
+
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+
+    const planned = planForDate([firstDay], NEXT_DAY).squat_target_reps
+    expect(view.getByRole('button', { name: `완료 횟수 0회, 목표 ${planned}회. 눌러서 직접 입력` })).toBeTruthy()
+    expect(readStoredRecords()).toEqual([firstDay])
+
+    tap(view.getByRole('button', { name: '1회 추가' }))
+    expect(storedRecord(FIRST_DAY)).toEqual(firstDay)
+    expect(storedRecord(NEXT_DAY).squat).toEqual({ target_reps: planned, actual_reps: 1, success: false })
+  })
+
+  test('The first tap after midnight counts for the new day even when nothing announced the date change', () => {
+    setClock(FIRST_DAY, '20:00')
+    const view = render(<App initialView="squat" />)
+    tap(view.getByRole('button', { name: '5회 추가' }))
+
+    setClock(NEXT_DAY, '08:00')
+    tap(view.getByRole('button', { name: '1회 추가' }))
+
+    expect(storedRecord(FIRST_DAY).squat.actual_reps).toBe(5)
+    expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(1)
+  })
+
+  test('A reps set in progress at midnight is saved to the day it started, the next set to the new day', () => {
+    const view = render(<App initialView="squat" />)
+    tap(view.getByRole('button', { name: '5회 추가' }))
+
+    setClock(NEXT_DAY, '00:01')
+    returnToApp()
+    tap(view.getByRole('button', { name: '5회 추가' }))
+    expect(view.getByRole('button', { name: countLabel(10) })).toBeTruthy()
+    tap(view.getByRole('button', { name: '스쿼트 완료' }))
+
+    expect(readStoredRecords()).toHaveLength(1)
+    expect(storedRecord(FIRST_DAY).squat.actual_reps).toBe(10)
+    expect(storedRecord(FIRST_DAY).squat_completed).toBe(true)
+    expect(view.getByText('자정 전에 시작한 운동이라 1월 5일 기록에 저장했습니다.')).toBeTruthy()
+    expect(view.getByRole('button', { name: countLabel(0) })).toBeTruthy()
+
+    tap(view.getByRole('button', { name: '1회 추가' }))
+    expect(storedRecord(FIRST_DAY).squat.actual_reps).toBe(10)
+    expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(1)
+  })
+
+  test('A count left open overnight is dropped instead of being added to the new day', () => {
+    setClock(FIRST_DAY, '20:00')
+    const view = render(<App initialView="squat" />)
+    tap(view.getByRole('button', { name: countLabel(0) }))
+    const input = view.container.querySelector('#squat-done-reps') as HTMLInputElement
+    fireEvent.input(input, { target: { value: '15' } })
+
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+
+    expect(view.container.querySelector('#squat-done-reps')).toBeNull()
+    expect(view.getByRole('button', { name: countLabel(0) })).toBeTruthy()
+    expect(readStoredRecords()).toEqual([])
+  })
+
+  test('A hold running at midnight is saved to the day it started while squats done after midnight go to the new day', async () => {
+    const view = render(<App initialView="plank" />)
+    tap(view.getByRole('button', { name: '시작' }))
+
+    setClock(NEXT_DAY, '00:00')
+    returnToApp()
+    expect(view.getByRole('button', { name: '일시정지' })).toBeTruthy()
+    openChip(view, '스쿼트')
+    tap(view.getByRole('button', { name: '5회 추가' }))
+    expect(storedRecord(NEXT_DAY).plank.actual_sec).toBe(0)
+
+    skippedMs += 90_000
+    await waitFor(() => expect(readStoredRecords()).toHaveLength(2))
+
+    const firstDay = storedRecord(FIRST_DAY)
+    expect(firstDay.plank.success).toBe(true)
+    expect(firstDay.plank.actual_sec).toBeGreaterThanOrEqual(60)
+    expect(firstDay.squat.actual_reps).toBe(0)
+    expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(5)
+    expect(storedRecord(NEXT_DAY).plank).toMatchObject({ actual_sec: 0, success: false })
+
+    openChip(view, '플랭크')
+    expect(view.getByRole('button', { name: '시작' })).toBeTruthy()
+    expect(view.getByText('자정 전에 시작한 운동이라 1월 5일 기록에 저장했습니다.')).toBeTruthy()
+  })
+
+  test('A hold paused overnight keeps its day, and a target set the next day is the new day’s', async () => {
+    const view = render(<App initialView="plank" />)
+    tap(view.getByRole('button', { name: '시작' }))
+    skippedMs += 20_000
+    tap(view.getByRole('button', { name: '일시정지' }))
+
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+    tap(view.getByRole('button', { name: '설정' }))
+    setTarget(view, 'plank', '75')
+    expect(storedRecord(NEXT_DAY).plank).toMatchObject({ target_sec: 75, actual_sec: 0 })
+
+    tap(view.getByRole('button', { name: '오늘 운동' }))
+    tap(view.getByRole('button', { name: /^플랭크 열기/ }))
+    await longPress(view.getByRole('button', { name: '취소' }))
+
+    expect(storedRecord(FIRST_DAY).plank).toMatchObject({ target_sec: 60, actual_sec: 20, success: false, cancelled: true })
+    expect(storedRecord(NEXT_DAY).plank).toMatchObject({ target_sec: 75, actual_sec: 0 })
+    tap(view.getByRole('button', { name: '설정' }))
+    expect((view.container.querySelector('#settings-target-plank') as HTMLInputElement).value).toBe('75')
+  })
+
+  test('A result that could not be stored before midnight is stored to its own day by the next save', () => {
+    const view = render(<App initialView="squat" />)
+    withFailingStorage(() => tap(view.getByRole('button', { name: '스쿼트 완료' })))
+    expect(readStoredRecords()).toEqual([])
+
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+    tap(view.getByRole('button', { name: '1회 추가' }))
+
+    expect(storedRecord(FIRST_DAY).squat_completed).toBe(true)
+    expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(1)
+  })
+
+  test('A record another window already saved for the new day is shown, not overwritten', () => {
+    const view = render(<App initialView="squat" />)
+    tap(view.getByRole('button', { name: '스쿼트 완료' }))
+    const firstDay = storedRecord(FIRST_DAY)
+    const otherWindow = { ...firstDay, date: NEXT_DAY, squat: { target_reps: 22, actual_reps: 7, success: false }, squat_completed: false }
+    happyWindow.localStorage.setItem('daily-records', JSON.stringify([firstDay, otherWindow]))
+
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+    tap(view.getByRole('button', { name: '1회 추가' }))
+
+    expect(storedRecord(FIRST_DAY)).toEqual(firstDay)
+    expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(8)
+  })
 })

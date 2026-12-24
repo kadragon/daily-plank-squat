@@ -8,6 +8,8 @@ export interface GoalAlerts {
   onPushupProgress(actualReps: number, targetReps: number): void
   onDeadhangProgress(actualSec: number, targetSec: number): void
   onDumbbellProgress(actualReps: number, targetReps: number): void
+  /** Lets the goal sound play again, for an exercise that starts a new day. */
+  reset(goal: GoalExercise): void
 }
 
 export function playGoalFeedback(): void {
@@ -37,42 +39,20 @@ export function playGoalFeedback(): void {
 }
 
 export function createGoalAlerts(playGoalSound: PlayGoalSound): GoalAlerts {
-  let plankAlerted = false
-  let squatAlerted = false
-  let pushupAlerted = false
-  let deadhangAlerted = false
-  let dumbbellAlerted = false
+  const alerted = new Set<GoalExercise>()
+
+  function onProgress(goal: GoalExercise, actual: number, target: number) {
+    if (alerted.has(goal) || actual < target) return
+    alerted.add(goal)
+    playGoalSound(goal)
+  }
 
   return {
-    onPlankProgress(actualSec, targetSec) {
-      if (!plankAlerted && actualSec >= targetSec) {
-        plankAlerted = true
-        playGoalSound('plank')
-      }
-    },
-    onSquatProgress(actualReps, targetReps) {
-      if (!squatAlerted && actualReps >= targetReps) {
-        squatAlerted = true
-        playGoalSound('squat')
-      }
-    },
-    onPushupProgress(actualReps, targetReps) {
-      if (!pushupAlerted && actualReps >= targetReps) {
-        pushupAlerted = true
-        playGoalSound('pushup')
-      }
-    },
-    onDeadhangProgress(actualSec, targetSec) {
-      if (!deadhangAlerted && actualSec >= targetSec) {
-        deadhangAlerted = true
-        playGoalSound('deadhang')
-      }
-    },
-    onDumbbellProgress(actualReps, targetReps) {
-      if (!dumbbellAlerted && actualReps >= targetReps) {
-        dumbbellAlerted = true
-        playGoalSound('dumbbell')
-      }
-    },
+    onPlankProgress: (actualSec, targetSec) => onProgress('plank', actualSec, targetSec),
+    onSquatProgress: (actualReps, targetReps) => onProgress('squat', actualReps, targetReps),
+    onPushupProgress: (actualReps, targetReps) => onProgress('pushup', actualReps, targetReps),
+    onDeadhangProgress: (actualSec, targetSec) => onProgress('deadhang', actualSec, targetSec),
+    onDumbbellProgress: (actualReps, targetReps) => onProgress('dumbbell', actualReps, targetReps),
+    reset: (goal) => { alerted.delete(goal) },
   }
 }
