@@ -4,6 +4,7 @@ import {
   backupDateKey,
   backupFileName,
   type BackupFile,
+  comparableTimedExercise,
   type ConflictChoice,
   exportBackup,
   parseBackup,
@@ -57,7 +58,7 @@ function exerciseParts(name: string, unit: string, result: ExerciseResult | null
   ]
 }
 
-// The leading three parts are the main summary; the rest cover every other stored, non-derived field.
+// The leading three parts are the main summary; the rest cover the other stored, non-derived fields except how a timed run went (differingRunParts).
 function recordParts(record: DailyRecord): string[] {
   const reps = (r: { target_reps: number, actual_reps: number, success: boolean }) =>
     ({ actual: r.actual_reps, target: r.target_reps, success: r.success })
@@ -83,12 +84,39 @@ function recordParts(record: DailyRecord): string[] {
   ]
 }
 
+// The fewest decimals that tell two different ratios apart; restore ignores differences below 12 ratio decimals.
+function distinctPercent(ratio: number, other: number): string {
+  let digits = 0
+  while (digits < 10 && (ratio * 100).toFixed(digits) === (other * 100).toFixed(digits)) digits++
+  return (ratio * 100).toFixed(digits)
+}
+
+// How a timed run went, listed only where it differs from the other record.
+function differingRunParts(record: DailyRecord, other: DailyRecord): string[] {
+  return (['plank', 'deadhang'] as const).flatMap((key) => {
+    const run = comparableTimedExercise(record, key)
+    const otherRun = comparableTimedExercise(other, key)
+    const parts: string[] = []
+    // When success differs too, that part already tells the runs apart.
+    if (run.cancelled !== otherRun.cancelled && run.success === otherRun.success) {
+      parts.push(BACKUP_COPY.cancelled(EXERCISE_LABEL[key], yesNo(run.cancelled)))
+    }
+    if (run.inactive_time_ratio !== otherRun.inactive_time_ratio) {
+      parts.push(BACKUP_COPY.inactiveTime(EXERCISE_LABEL[key], distinctPercent(run.inactive_time_ratio, otherRun.inactive_time_ratio)))
+    }
+    return parts
+  })
+}
+
 // Show only the parts that differ; when only derived fields (fatigue) differ, fall back to the main summary.
 function describeConflict(record: DailyRecord | null, other: DailyRecord | null): string {
   if (!record) return BACKUP_COPY.unreadableRecord
   const parts = recordParts(record)
   const otherParts = other ? recordParts(other) : parts
-  const differing = parts.filter((part, i) => part !== otherParts[i])
+  const differing = [
+    ...parts.filter((part, i) => part !== otherParts[i]),
+    ...(other ? differingRunParts(record, other) : []),
+  ]
   return (differing.length > 0 ? differing : parts.slice(0, 3)).join(' · ')
 }
 

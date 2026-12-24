@@ -238,3 +238,25 @@ test('a stored entry with a missing target or no readable exercises is named on 
     '백업 기록 사용 — 플랭크 60초 · 스쿼트 20회 · 푸시업 15회',
   ])
 })
+
+for (const [exercise, label] of [['plank', '플랭크'], ['deadhang', '데드행']] as const) {
+  const run = { target_sec: 90, actual_sec: 60, success: false, inactive_time_ratio: 0, cancelled: false }
+  for (const [difference, stored, incoming, storedText, incomingText] of [
+    ['cancellation', {}, { cancelled: true }, '중도 취소: 아니오', '중도 취소: 예'],
+    ['inactive time', {}, { inactive_time_ratio: 0.25 }, '화면 이탈 시간 0%', '화면 이탈 시간 25%'],
+    ['slightly different inactive time', { inactive_time_ratio: 0.2511 }, { inactive_time_ratio: 0.2514 }, '화면 이탈 시간 25.11%', '화면 이탈 시간 25.14%'],
+  ] as const) {
+    test(`conflict labels tell apart ${exercise} runs that differ only in ${difference}`, async () => {
+      saveRecord({ ...sampleRecord('2026-09-01', 60), [exercise]: { ...run, ...incoming } })
+      const text = exportBackupText()
+      saveRecord({ ...sampleRecord('2026-09-01', 60), [exercise]: { ...run, ...stored } })
+
+      const view = render(<BackupRestore onRestored={() => {}} />)
+      chooseFile(view.getByLabelText('백업 파일'), text)
+      await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
+
+      expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toBe(`현재 기록 유지 — ${label} ${storedText}`)
+      expect(view.getByLabelText(/백업 기록 사용/).parentElement?.textContent).toBe(`백업 기록 사용 — ${label} ${incomingText}`)
+    })
+  }
+}
