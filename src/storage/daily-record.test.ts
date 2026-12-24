@@ -321,3 +321,15 @@ test('per-exercise inactive ratios and cancelled flags round-trip and legacy rec
   saveRecord(sampleRecord(today))
   expect(loadTodayRecord()?.plank).toEqual({ target_sec: 60, actual_sec: 60, success: true })
 })
+
+test('a stored 0-second timed success loads as unsuccessful', () => {
+  const today = getTodayDateKey()
+  saveRecord({
+    ...sampleRecord(today),
+    plank: { target_sec: 60, actual_sec: 0, success: true, cancelled: false },
+    deadhang: { target_sec: 30, actual_sec: 0, success: true, cancelled: false },
+  })
+
+  expect(loadTodayRecord()?.plank.success).toBe(false)
+  expect(loadTodayRecord()?.deadhang.success).toBe(false)
+})

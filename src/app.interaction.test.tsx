@@ -471,6 +471,21 @@ test('Tapping +1, +5 and −1 on the dumbbell screen updates the count and saves
   })
 })
 
+test('Unstarted timed exercises stay unsuccessful when another exercise is saved after a reload', async () => {
+  const view = render(<App initialView="squat" />)
+  enterDoneReps(view, 'squat', '12')
+  await waitFor(() => expect(readStoredRecords()[0]?.squat.actual_reps).toBe(12))
+  view.unmount()
+
+  const reopened = render(<App initialView="squat" />)
+  enterDoneReps(reopened, 'squat', '13')
+  await waitFor(() => expect(readStoredRecords()[0]?.squat.actual_reps).toBe(13))
+
+  const [saved] = readStoredRecords()
+  expect(saved?.plank).toMatchObject({ actual_sec: 0, success: false, cancelled: false })
+  expect(saved?.deadhang).toMatchObject({ actual_sec: 0, success: false, cancelled: false })
+})
+
 test('Squat complete shows the same recommendation before and after reload', async () => {
   const view = render(<App initialView="squat" />)
 

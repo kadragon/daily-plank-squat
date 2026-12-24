@@ -28,7 +28,8 @@ function asExerciseRecord(value: unknown, allowMissingTarget = false): ExerciseR
   return {
     target_sec: typeof value.target_sec === 'number' ? value.target_sec : 0,
     actual_sec: value.actual_sec,
-    success: value.success,
+    // Targets are at least 1 second, so a 0-second success is an unstarted exercise an older version saved wrongly.
+    success: value.success && value.actual_sec > 0,
     ...(typeof value.inactive_time_ratio === 'number' ? { inactive_time_ratio: value.inactive_time_ratio } : {}),
     ...(typeof value.cancelled === 'boolean' ? { cancelled: value.cancelled } : {}),
   }
