@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, spyOn, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Window } from 'happy-dom'
 import App from './app'
@@ -848,4 +848,40 @@ test('Saving during a plank rerun and cancelling it retain the earlier ratios an
   checkRecord()
   fireEvent.click(getTab(view, '오늘 운동'))
   expect(view.container.querySelector('.summary-warning')).toBeTruthy()
+})
+
+function setDocumentHidden(hidden: boolean) {
+  Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+  fireEvent(document, new Event('visibilitychange'))
+}
+
+test.each([
+  ['plank', 'deadhang'],
+  ['deadhang', 'plank'],
+] as const)('Hiding the page during a running %s saves the inactive ratio for that exercise only', async (running, idle) => {
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+  const realNow = performance.now.bind(performance)
+  let skippedMs = 0
+  const nowSpy = spyOn(performance, 'now').mockImplementation(() => realNow() + skippedMs)
+
+  try {
+    const view = render(<App initialView={running} />)
+    fireEvent.click(view.getByRole('button', { name: '시작' }))
+    setDocumentHidden(true)
+    skippedMs += 12_000
+    setDocumentHidden(false)
+    skippedMs += 4_000
+    await longPress(view.getByRole('button', { name: '취소' }))
+    await waitFor(() => expect(readStoredRecords()).toHaveLength(1))
+
+    const [record] = readStoredRecords()
+    expect(record?.[running].cancelled).toBe(true)
+    expect(record?.[running].inactive_time_ratio).toBeGreaterThan(0.6)
+    expect(record?.[running].inactive_time_ratio).toBeLessThan(0.76)
+    expect(record?.[idle].inactive_time_ratio).toBe(0)
+    expect(record?.flag_suspicious).toBe(true)
+  } finally {
+    nowSpy.mockRestore()
+    Reflect.deleteProperty(document, 'hidden')
+  }
 })
