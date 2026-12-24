@@ -471,6 +471,54 @@ test('A blank countdown in settings is not applied, an entered 0 is', () => {
   expect(savedCountdown()).toBe(0)
 })
 
+const SAVE_FAILED = '저장하지 못했습니다. 다시 시도하세요.'
+
+function withFailingStorage(run: () => void) {
+  const originalSetItem = happyWindow.localStorage.setItem
+  Object.defineProperty(happyWindow.localStorage, 'setItem', {
+    configurable: true,
+    value: () => {
+      throw new Error('storage failed')
+    },
+  })
+  try {
+    run()
+  } finally {
+    Object.defineProperty(happyWindow.localStorage, 'setItem', { configurable: true, value: originalSetItem })
+  }
+}
+
+test.each([
+  ['Turning an exercise off', (view: ReturnType<typeof render>) => {
+    fireEvent.click(view.getByRole('checkbox', { name: '푸시업 활성화' }))
+  }],
+  ['Changing the countdown', (view: ReturnType<typeof render>) => {
+    setNumberInputValue(view.container.querySelector('#settings-countdown-sec') as Element, '3')
+  }],
+  ['Changing a target', (view: ReturnType<typeof render>) => {
+    setNumberInputValue(view.container.querySelector('#settings-target-squat') as Element, '24')
+  }],
+] as const)('%s in settings shows a failure message until it is stored', (_name, change) => {
+  const view = render(<App initialView="settings" />)
+
+  withFailingStorage(() => change(view))
+  expect(view.getByRole('alert').textContent).toBe(SAVE_FAILED)
+
+  change(view)
+  expect(view.queryByRole('alert')).toBeNull()
+})
+
+test('A stored countdown does not hide that a target could not be stored', () => {
+  const view = render(<App initialView="settings" />)
+
+  withFailingStorage(() => {
+    setNumberInputValue(view.container.querySelector('#settings-target-squat') as Element, '24')
+  })
+  setNumberInputValue(view.container.querySelector('#settings-countdown-sec') as Element, '3')
+
+  expect(view.getByRole('alert').textContent).toBe(SAVE_FAILED)
+})
+
 // happy-dom never puts a controlled value back after a rejected key, so check that part in a real browser.
 function typeKeys(input: HTMLInputElement, keys: string[]) {
   for (const key of keys) {

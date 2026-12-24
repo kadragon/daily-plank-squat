@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SECONDS_UNIT, SETTINGS_COPY } from '../locales/ko'
+import { SAVE_FEEDBACK, SECONDS_UNIT, SETTINGS_COPY } from '../locales/ko'
 import type { AppSettings, ExerciseId } from '../storage/settings'
 import BackupRestore from './backup-restore'
 
@@ -19,6 +19,8 @@ interface SettingsProps {
   onChangeTarget: (id: ExerciseId, value: number) => void
   onChangeCountdownSec?: (value: number) => void
   onRestored?: () => void
+  /** A change on this screen could not be stored. */
+  saveFailed?: boolean
 }
 
 interface NumberFieldProps {
@@ -69,10 +71,12 @@ export default function Settings({
   onChangeTarget,
   onChangeCountdownSec,
   onRestored = () => {},
+  saveFailed = false,
 }: SettingsProps) {
   return (
     <div className="settings">
       <h2>{SETTINGS_COPY.title}</h2>
+      {saveFailed ? <p className="settings__save-error" role="alert">{SAVE_FEEDBACK.failed}</p> : null}
       <section className="settings__exercises">
         <h3>{SETTINGS_COPY.exercises}</h3>
         {exerciseTargets.map((exercise) => {
