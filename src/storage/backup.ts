@@ -1,6 +1,12 @@
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, SquatRecord } from '../types'
 import { isValidDateKey, toLocalDateKey } from '../utils/date-key'
-import { DAILY_RECORDS_STORAGE_KEY, loadAllRecords } from './daily-record'
+import {
+  asDailyRecord,
+  DAILY_RECORDS_STORAGE_KEY,
+  entryDate,
+  readEntriesForUpdate,
+  readStoredEntries,
+} from './daily-record'
 import { ALL_EXERCISES, loadSettings, SETTINGS_STORAGE_KEY, type AppSettings, type ExerciseId } from './settings'
 
 export const BACKUP_SCHEMA_VERSION = 1
@@ -19,7 +25,8 @@ export type ParseBackupResult = { ok: true, backup: BackupFile } | { ok: false, 
 
 export interface RestoreConflict {
   date: string
-  existing: DailyRecord
+  // A missing target reads as 0; null when the stored entry cannot be shown at all.
+  existing: DailyRecord | null
   incoming: DailyRecord
 }
 
@@ -197,18 +204,19 @@ function canonicalRecord(record: DailyRecord): string {
 
 export interface BackupExport {
   backup: BackupFile
-  // Stored records that would fail import validation are left out so every export restores.
-  skippedDates: string[]
+  // Stored entries that would fail import validation are left out so every export restores; null for one without a date.
+  skippedDates: (string | null)[]
 }
 
 export function exportBackup(now = new Date()): BackupExport {
   const records: DailyRecord[] = []
-  const skippedDates: string[] = []
-  for (const record of loadAllRecords()) {
+  const skippedDates: (string | null)[] = []
+  const entries = readStoredEntries().toSorted((a, b) => (entryDate(a) ?? '').localeCompare(entryDate(b) ?? ''))
+  for (const entry of entries) {
     try {
-      records.push(readDailyRecord(record, 'record'))
+      records.push(readDailyRecord(asDailyRecord(entry, false), 'record'))
     } catch {
-      skippedDates.push(record.date)
+      skippedDates.push(entryDate(entry))
     }
   }
 
@@ -256,8 +264,14 @@ export function parseBackup(text: string): ParseBackupResult {
   }
 }
 
+function matchesStoredEntry(entry: unknown, incoming: DailyRecord): boolean {
+  // Read strictly: a missing target must not pass for a target of 0.
+  const existing = asDailyRecord(entry, false)
+  return existing !== null && canonicalRecord(existing) === canonicalRecord(incoming)
+}
+
 export function previewRestore(backup: BackupFile): RestorePreview {
-  const existingByDate = new Map(loadAllRecords().map((record) => [record.date, record]))
+  const entries = readStoredEntries()
   const preview: RestorePreview = {
     newDates: [],
     identicalDates: [],
@@ -266,13 +280,14 @@ export function previewRestore(backup: BackupFile): RestorePreview {
   }
 
   for (const incoming of backup.records) {
-    const existing = existingByDate.get(incoming.date)
-    if (!existing) {
+    const stored = entries.filter((entry) => entryDate(entry) === incoming.date)
+    const differing = stored.findIndex((entry) => !matchesStoredEntry(entry, incoming))
+    if (stored.length === 0) {
       preview.newDates.push(incoming.date)
-    } else if (canonicalRecord(existing) === canonicalRecord(incoming)) {
+    } else if (differing < 0) {
       preview.identicalDates.push(incoming.date)
     } else {
-      preview.conflicts.push({ date: incoming.date, existing, incoming })
+      preview.conflicts.push({ date: incoming.date, existing: asDailyRecord(stored[differing], true), incoming })
     }
   }
 
@@ -289,16 +304,15 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
     [SETTINGS_STORAGE_KEY]: previousSettings,
   }))
 
-  const merged = new Map(loadAllRecords().map((record) => [record.date, record]))
-  for (const incoming of backup.records) {
-    if (!merged.has(incoming.date) || options.conflicts[incoming.date] === 'replace') {
-      merged.set(incoming.date, incoming)
-    }
-  }
-  const records = [...merged.values()].toSorted((a, b) => a.date.localeCompare(b.date))
+  // Work on the raw entries, so the ones that cannot be read as records are written back too.
+  const stored = readEntriesForUpdate()
+  const storedDates = new Set(stored.map(entryDate))
+  const written = backup.records.filter(({ date }) => !storedDates.has(date) || options.conflicts[date] === 'replace')
+  const writtenDates = new Set<string | null>(written.map((record) => record.date))
+  const entries = [...stored.filter((entry) => !writtenDates.has(entryDate(entry))), ...written]
 
   try {
-    localStorage.setItem(DAILY_RECORDS_STORAGE_KEY, JSON.stringify(records))
+    localStorage.setItem(DAILY_RECORDS_STORAGE_KEY, JSON.stringify(entries))
     if (options.includeSettings) {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(backup.settings))
     }

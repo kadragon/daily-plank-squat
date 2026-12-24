@@ -211,3 +211,30 @@ test('conflict labels show non-summary fields such as success flags', async () =
   expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toBe('현재 기록 유지 — 플랭크 성공: 예')
   expect(view.getByLabelText(/백업 기록 사용/).parentElement?.textContent).toBe('백업 기록 사용 — 플랭크 성공: 아니오')
 })
+
+test('a stored entry with a missing target or no readable exercises is named on export and offered as a conflict', async () => {
+  saveRecord(sampleRecord('2026-09-01', 60))
+  saveRecord(sampleRecord('2026-09-02', 60))
+  const text = exportBackupText()
+  localStorage.setItem('daily-records', JSON.stringify([
+    { ...sampleRecord('2026-09-01', 60), plank: { actual_sec: 45, success: true } },
+    { date: '2026-09-02', note: 'no exercises' },
+    null,
+  ]))
+
+  const view = render(<BackupRestore onRestored={() => {}} downloadFile={() => {}} />)
+  fireEvent.click(view.getByText('백업 내보내기'))
+  expect(view.getByRole('status').textContent).toBe('기록 0개를 내보냈습니다. 잘못된 기록은 건너뛰었습니다: 날짜 미확인, 2026-09-01, 2026-09-02.')
+
+  chooseFile(view.getByLabelText('백업 파일'), text)
+  await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
+  const labels = (name: RegExp) => view.getAllByLabelText(name).map((input) => input.parentElement?.textContent)
+  expect(labels(/현재 기록 유지/)).toEqual([
+    '현재 기록 유지 — 플랭크 45초 · 플랭크 목표 미확인',
+    '현재 기록 유지 — 읽을 수 없는 기록',
+  ])
+  expect(labels(/백업 기록 사용/)).toEqual([
+    '백업 기록 사용 — 플랭크 60초 · 플랭크 목표 60초',
+    '백업 기록 사용 — 플랭크 60초 · 스쿼트 20회 · 푸시업 15회',
+  ])
+})

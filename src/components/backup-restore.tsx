@@ -11,7 +11,7 @@ import {
   type RestorePreview,
   serializeBackup,
 } from '../storage/backup'
-import { BACKUP_COPY, DAY_TYPE_LABEL, EXERCISE_LABEL, REPS_UNIT, SECONDS_UNIT } from '../locales/ko'
+import { BACKUP_COPY, DAY_TYPE_LABEL, EXERCISE_LABEL, HISTORY_COPY, REPS_UNIT, SECONDS_UNIT } from '../locales/ko'
 import type { DailyRecord } from '../types'
 
 interface BackupRestoreProps {
@@ -52,7 +52,7 @@ function exerciseParts(name: string, unit: string, result: ExerciseResult | null
   if (!result) return [BACKUP_COPY.none(name)]
   return [
     BACKUP_COPY.actual(name, `${result.actual}${unit}`),
-    BACKUP_COPY.target(name, `${result.target}${unit}`),
+    result.target > 0 ? BACKUP_COPY.target(name, `${result.target}${unit}`) : HISTORY_COPY.entry(name, HISTORY_COPY.unknownGoal),
     BACKUP_COPY.success(name, yesNo(result.success)),
   ]
 }
@@ -84,9 +84,10 @@ function recordParts(record: DailyRecord): string[] {
 }
 
 // Show only the parts that differ; when only derived fields (fatigue) differ, fall back to the main summary.
-function describeConflict(record: DailyRecord, other: DailyRecord): string {
+function describeConflict(record: DailyRecord | null, other: DailyRecord | null): string {
+  if (!record) return BACKUP_COPY.unreadableRecord
   const parts = recordParts(record)
-  const otherParts = recordParts(other)
+  const otherParts = other ? recordParts(other) : parts
   const differing = parts.filter((part, i) => part !== otherParts[i])
   return (differing.length > 0 ? differing : parts.slice(0, 3)).join(' · ')
 }

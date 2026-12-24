@@ -361,3 +361,88 @@ test('a backup holding a 0-second timed success matches the corrected stored rec
   expect(backup.records[0]?.deadhang.success).toBe(false)
   expect(previewRestore(backup).identicalDates).toEqual([record.date])
 })
+
+const withoutPlankTarget = (date: string) => ({ ...sampleRecord(date, 1), plank: { actual_sec: 45, success: true }, extra: 'kept' })
+
+test('restore keeps every stored entry it does not replace, as it was', () => {
+  const unreadable = { date: '2026-08-02', note: 'no exercises' }
+  const readable = { ...sampleRecord('2026-08-03', 3), extra: 'kept' }
+  const replaced = sampleRecord('2026-08-04', 4)
+  const stored = [withoutPlankTarget('2026-08-01'), unreadable, null, readable]
+  localStorage.setItem('daily-records', JSON.stringify([...stored, replaced]))
+  const incoming = sampleRecord('2026-08-04', 9)
+  const added = sampleRecord('2026-08-05', 5)
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [incoming, added] }))
+
+  applyRestore(backup, { conflicts: { '2026-08-04': 'replace' }, includeSettings: false })
+
+  expect(JSON.parse(localStorage.getItem('daily-records') ?? '')).toEqual([...stored, incoming, added])
+})
+
+test('a backup date whose stored entry is not a full record is a conflict, kept unless replaced', () => {
+  const unreadable = { date: '2026-08-02', note: 'no exercises' }
+  const stored = [withoutPlankTarget('2026-08-01'), unreadable]
+  localStorage.setItem('daily-records', JSON.stringify(stored))
+  const records = [sampleRecord('2026-08-01', 1), sampleRecord('2026-08-02', 2)]
+  const backup = parseOk(serializeBackup({ ...createBackup(), records }))
+
+  const preview = previewRestore(backup)
+  expect(preview.newDates).toEqual([])
+  expect(preview.conflicts.map((c) => [c.date, c.existing?.plank.actual_sec])).toEqual([['2026-08-01', 45], ['2026-08-02', undefined]])
+
+  applyRestore(backup, { conflicts: {}, includeSettings: false })
+  expect(JSON.parse(localStorage.getItem('daily-records') ?? '')).toEqual(stored)
+
+  applyRestore(backup, { conflicts: { '2026-08-01': 'replace', '2026-08-02': 'replace' }, includeSettings: false })
+  expect(loadAllRecords()).toEqual(records)
+})
+
+test('export names the dates of stored entries that cannot be read as records', () => {
+  const valid = sampleRecord('2026-09-01', 1)
+  localStorage.setItem('daily-records', JSON.stringify([
+    valid,
+    withoutPlankTarget('2026-08-02'),
+    { date: '2026-08-01', note: 'no exercises' },
+    null,
+  ]))
+
+  const { backup, skippedDates } = exportBackup()
+
+  expect(skippedDates).toEqual([null, '2026-08-01', '2026-08-02'])
+  expect(parseOk(serializeBackup(backup)).records).toEqual([valid])
+})
+
+test('restore keeps a copy of an unreadable stored list', () => {
+  localStorage.setItem('daily-records', '{bad-json')
+  const record = sampleRecord('2026-09-01', 1)
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [record] }))
+
+  applyRestore(backup, { conflicts: {}, includeSettings: false })
+
+  expect(localStorage.getItem('daily-records-unreadable')).toBe('{bad-json')
+  expect(loadAllRecords()).toEqual([record])
+})
+
+test('a stored record with a missing target is never identical to a backup whose target is 0', () => {
+  const zeroTarget = sampleRecord('2026-08-01', 1)
+  zeroTarget.plank.target_sec = 0
+  const { target_sec: _missing, ...plank } = zeroTarget.plank
+  localStorage.setItem('daily-records', JSON.stringify([{ ...zeroTarget, plank }]))
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [zeroTarget] }))
+
+  expect(previewRestore(backup).conflicts.map((c) => c.date)).toEqual(['2026-08-01'])
+  applyRestore(backup, { conflicts: { '2026-08-01': 'replace' }, includeSettings: false })
+  expect(loadAllRecords()).toEqual([zeroTarget])
+})
+
+test('replacing a date stored twice leaves only the backup record', () => {
+  const [first, second, other] = [sampleRecord('2026-08-01', 1), sampleRecord('2026-08-01', 2), sampleRecord('2026-08-02', 3)]
+  localStorage.setItem('daily-records', JSON.stringify([first, second, other]))
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [first] }))
+
+  expect(previewRestore(backup).conflicts.map((c) => c.existing)).toEqual([second])
+  applyRestore(backup, { conflicts: {}, includeSettings: false })
+  expect(loadAllRecords()).toEqual([first, second, other])
+  applyRestore(backup, { conflicts: { '2026-08-01': 'replace' }, includeSettings: false })
+  expect(loadAllRecords()).toEqual([first, other])
+})
