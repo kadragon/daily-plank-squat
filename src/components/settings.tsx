@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { SECONDS_UNIT, SETTINGS_COPY } from '../locales/ko'
 import type { AppSettings, ExerciseId } from '../storage/settings'
 import BackupRestore from './backup-restore'
@@ -18,6 +19,46 @@ interface SettingsProps {
   onChangeTarget: (id: ExerciseId, value: number) => void
   onChangeCountdownSec?: (value: number) => void
   onRestored?: () => void
+}
+
+interface NumberFieldProps {
+  id: string
+  value: number
+  min: number
+  max?: number
+  disabled?: boolean
+  onSave: (value: number) => void
+}
+
+/** Shows the text being edited apart from the saved value, so the field can be cleared and retyped. */
+function NumberField({ id, value, min, max = Infinity, disabled, onSave }: NumberFieldProps) {
+  const [edit, setEdit] = useState<{ text: string; valueBefore: number } | null>(null)
+
+  function handleInput(text: string) {
+    const valueBefore = edit?.valueBefore ?? value
+    setEdit({ text, valueBefore })
+    if (text === '') {
+      // Backspacing 20 saves 2 on the way, so an emptied field puts the value from before the edit back.
+      if (value !== valueBefore) onSave(valueBefore)
+      return
+    }
+    const next = Number(text)
+    if (text.trim() !== '' && Number.isInteger(next) && next >= min && next <= max) onSave(next)
+  }
+
+  return (
+    <input
+      id={id}
+      className="settings__target-input"
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      value={edit?.text ?? value}
+      disabled={disabled}
+      onInput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
+      onBlur={() => setEdit(null)}
+    />
+  )
 }
 
 export default function Settings({
@@ -58,18 +99,12 @@ export default function Settings({
                 <label className="settings__target-label" htmlFor={`settings-target-${exercise.id}`}>
                   {SETTINGS_COPY.target}
                 </label>
-                <input
+                <NumberField
                   id={`settings-target-${exercise.id}`}
-                  className="settings__target-input"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
                   value={exercise.currentTarget}
+                  min={1}
                   disabled={!enabled}
-                  onInput={(e) => {
-                    const val = Number((e.currentTarget as HTMLInputElement).value)
-                    if (Number.isInteger(val) && val >= 1) onChangeTarget(exercise.id, val)
-                  }}
+                  onSave={(value) => onChangeTarget(exercise.id, value)}
                 />
                 <span className="settings__target-unit">{exercise.unit}</span>
               </div>
@@ -83,19 +118,12 @@ export default function Settings({
           <label className="settings__target-label" htmlFor="settings-countdown-sec">
             {SETTINGS_COPY.countdown}
           </label>
-          <input
+          <NumberField
             id="settings-countdown-sec"
-            className="settings__target-input"
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
             value={settings.countdownSec}
-            onInput={(e) => {
-              const raw = (e.currentTarget as HTMLInputElement).value
-              if (raw.trim() === '') return
-              const val = Number(raw)
-              if (Number.isInteger(val) && val >= 0 && val <= 10) onChangeCountdownSec?.(val)
-            }}
+            min={0}
+            max={10}
+            onSave={(value) => onChangeCountdownSec?.(value)}
           />
           <span className="settings__target-unit">{SECONDS_UNIT}</span>
         </div>
