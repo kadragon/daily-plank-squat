@@ -457,6 +457,20 @@ test('A decimal countdown in settings is not applied, a whole number is', () => 
   expect(savedCountdown()).toBe(3)
 })
 
+test('A blank countdown in settings is not applied, an entered 0 is', () => {
+  const view = render(<App initialView="settings" />)
+  const countdownInput = view.container.querySelector('#settings-countdown-sec')
+  if (!countdownInput) throw new Error('countdown settings input not found')
+  const savedCountdown = () => JSON.parse(happyWindow.localStorage.getItem('app-settings') ?? '{}').countdownSec
+
+  setNumberInputValue(countdownInput, '3')
+  expect(savedCountdown()).toBe(3)
+  setNumberInputValue(countdownInput, ' ')
+  expect(savedCountdown()).toBe(3)
+  setNumberInputValue(countdownInput, '0')
+  expect(savedCountdown()).toBe(0)
+})
+
 test('Lowering a reps target in settings below the done count marks the exercise successful', async () => {
   seedTodayRecord({ squat: { target_reps: 20, actual_reps: 15, success: false } })
   const view = render(<App initialView="settings" />)
