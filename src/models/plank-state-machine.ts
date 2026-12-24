@@ -19,7 +19,7 @@ export function transition(state: PlankState, event: PlankEvent): PlankState {
   if (state === 'IDLE' && event === 'start') return 'RUNNING'
   if (state === 'IDLE' && event === 'countdown') return 'COUNTDOWN'
   if (state === 'COUNTDOWN' && event === 'countdown_done') return 'RUNNING'
-  if (state === 'COUNTDOWN' && event === 'cancel') return 'CANCELLED'
+  if (state === 'COUNTDOWN' && event === 'cancel') return 'IDLE'
   if (state === 'RUNNING' && event === 'pause') return 'PAUSED'
   if (state === 'PAUSED' && event === 'resume') return 'RUNNING'
   if (state === 'RUNNING' && event === 'complete') return 'COMPLETED'

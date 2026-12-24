@@ -137,11 +137,14 @@ export function useTimedExercise({
       const elapsed = timerRef.current?.getCurrentElapsed(now) ?? 0
       logRun({ actualSec: cancelResult.actual_sec, success: false }, elapsed)
       requestPersist()
-    } else if (wasCountdown && previousResultRef.current) {
-      // A rerun cancelled before it began never beats the earlier result; logRun only reports it as kept.
-      logRun({ actualSec: 0, success: false }, 0)
     }
     syncState()
+    if (wasCountdown && previousResultRef.current) {
+      // A rerun cancelled before it began never beats the earlier result; logRun only reports it as kept.
+      logRun({ actualSec: 0, success: false }, 0)
+      // The timer is idle again, but the screen still ends on the kept result.
+      setState('CANCELLED')
+    }
   }, [logRun, requestPersist, syncState])
 
   // Hidden time counts against the run in progress; returning to the page refreshes the display at once.

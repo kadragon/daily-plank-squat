@@ -282,13 +282,19 @@ test('a completed run downgraded by a raised target is not reported as cancelled
   expect(cancelled.view.result.current.getRecord(now).cancelled).toBe(true)
 })
 
-test('cancelling a first countdown does not log or persist a run', () => {
+test('cancelling a first countdown does not log or persist a run and can be started again', () => {
   const { view, persisted } = renderTimed({ actualSec: 0, success: false, logged: false }, 60, 3)
   act(() => view.result.current.handleStart())
   expect(view.result.current.state).toBe('COUNTDOWN')
   act(() => view.result.current.handleCancel())
+  expect(view.result.current.state).toBe('IDLE')
   expect(view.result.current.logged).toBe(false)
   expect(persisted).toEqual([])
+
+  act(() => view.result.current.handleStart())
+  now += 3_000
+  flushFrames()
+  expect(view.result.current.state).toBe('RUNNING')
 })
 
 test('returning to a visible page syncs the elapsed time without waiting for a frame', () => {

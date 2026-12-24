@@ -141,6 +141,15 @@ test('ending a session by long press hands focus to 다음 운동', () => {
   expect(document.activeElement).toBe(view.getByRole('button', { name: '다음 운동' }))
 })
 
+test('cancelling a countdown hands focus to 시작', () => {
+  const view = render(<PlankTimer state="COUNTDOWN" />)
+  view.getByRole('button', { name: '취소' }).focus()
+
+  view.rerender(<PlankTimer state="IDLE" />)
+
+  expect(document.activeElement).toBe(view.getByRole('button', { name: '시작' }))
+})
+
 test('remaining time stays outside the progressbar so it is announced', () => {
   const view = render(<PlankTimer state="RUNNING" elapsedMs={30_000} targetSec={60} />)
 
