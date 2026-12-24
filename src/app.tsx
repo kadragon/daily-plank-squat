@@ -89,6 +89,9 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     text: string
     tone: SaveFeedbackTone
   } | null>(null)
+  // Kept apart because settings and targets are stored separately, so storing one does not mean the other is stored.
+  const [settingsUnsaved, setSettingsUnsaved] = useState(false)
+  const [targetUnsaved, setTargetUnsaved] = useState(false)
   const completeSaveFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const clearCompleteSaveFeedbackTimer = useCallback(() => {
@@ -240,23 +243,27 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     }
   }, [todayRecord])
 
+  function applySettings(next: AppSettings) {
+    setAppSettings(next)
+    setSettingsUnsaved(!saveSettings(next))
+  }
+
   function handleToggleExercise(id: ExerciseId, enabled: boolean) {
     const next: AppSettings = {
       ...appSettings,
       exercises: { ...appSettings.exercises, [id]: { enabled } },
     }
-    setAppSettings(next)
-    saveSettings(next)
+    applySettings(next)
     setView((current) => resolveView(current, next))
   }
 
   function handleSettingsTargetChange(id: ExerciseId, value: number) {
     switch (id) {
-      case 'plank': setPlankTargetSec(value); requestPersist(); break
-      case 'squat': squat.setTarget(value); requestPersist(); break
-      case 'pushup': pushup.setTarget(value); requestPersist(); break
-      case 'deadhang': setDeadhangTargetSec(value); requestPersist(); break
-      case 'dumbbell': dumbbellExercise.setTarget(value); requestPersist(); break
+      case 'plank': setPlankTargetSec(value); requestPersist('settings-target'); break
+      case 'squat': squat.setTarget(value); requestPersist('settings-target'); break
+      case 'pushup': pushup.setTarget(value); requestPersist('settings-target'); break
+      case 'deadhang': setDeadhangTargetSec(value); requestPersist('settings-target'); break
+      case 'dumbbell': dumbbellExercise.setTarget(value); requestPersist('settings-target'); break
     }
   }
 
@@ -291,6 +298,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     })
     const snapshotKey = JSON.stringify(record)
     if (snapshotKey === lastSavedSnapshotRef.current) {
+      setTargetUnsaved(false)
       if (feedbackTarget) scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
       return
     }
@@ -298,6 +306,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     try {
       saveRecord(record)
     } catch {
+      if (reason === 'settings-target') setTargetUnsaved(true)
       if (feedbackTarget) {
         clearCompleteSaveFeedbackTimer()
         setCompleteSaveFeedback({ target: feedbackTarget, text: SAVE_FEEDBACK.failed, tone: 'error' })
@@ -305,6 +314,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       return
     }
     lastSavedSnapshotRef.current = snapshotKey
+    setTargetUnsaved(false)
 
     setSummary(summarizeDay(nextRecords, today))
     if (feedbackTarget) scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
@@ -488,11 +498,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
             ]}
             onToggleExercise={handleToggleExercise}
             onChangeTarget={handleSettingsTargetChange}
-            onChangeCountdownSec={(value) => {
-              const next: AppSettings = { ...appSettings, countdownSec: value }
-              setAppSettings(next)
-              saveSettings(next)
-            }}
+            onChangeCountdownSec={(value) => applySettings({ ...appSettings, countdownSec: value })}
+            saveFailed={settingsUnsaved || targetUnsaved}
             onRestored={() => window.location.reload()}
           />
         )

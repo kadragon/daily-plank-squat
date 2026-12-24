@@ -26,7 +26,7 @@ export function summarizeDay(records: DailyRecord[], today: string) {
   return { records, todayRecord, tomorrowPlan, overloadWarning: todayRecord !== null && tomorrowPlan.overload_warning }
 }
 
-export type PersistReason = 'general' | 'squat-complete' | 'pushup-complete' | 'dumbbell-complete'
+export type PersistReason = 'general' | 'settings-target' | 'squat-complete' | 'pushup-complete' | 'dumbbell-complete'
 export type CompleteSaveFeedbackTarget = 'squat' | 'pushup' | 'dumbbell'
 export type SaveFeedbackTone = 'info' | 'success' | 'error'
 

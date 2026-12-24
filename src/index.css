@@ -1192,6 +1192,21 @@ body {
   padding: 1.25rem;
 }
 
+/* Fixed, so it stays visible next to a field further down; sticky cannot work inside .main-content (overflow: hidden). */
+.settings__save-error {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  margin: 0;
+  padding: var(--header-top-pad) 1rem 0.75rem;
+  border-bottom: 1px solid var(--sale);
+  background: var(--canvas);
+  color: var(--sale);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 .settings__exercises {
   display: flex;
   flex-direction: column;
