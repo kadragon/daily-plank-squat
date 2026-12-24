@@ -19,6 +19,8 @@ interface SettingsProps {
   onChangeTarget: (id: ExerciseId, value: number) => void
   onChangeCountdownSec?: (value: number) => void
   onRestored?: () => void
+  /** Day the targets belong to; a new day drops an open target edit. */
+  day?: string
   /** A change on this screen could not be stored. */
   saveFailed?: boolean
 }
@@ -71,6 +73,7 @@ export default function Settings({
   onChangeTarget,
   onChangeCountdownSec,
   onRestored = () => {},
+  day,
   saveFailed = false,
 }: SettingsProps) {
   return (
@@ -105,6 +108,7 @@ export default function Settings({
                   {SETTINGS_COPY.target}
                 </label>
                 <NumberField
+                  key={day}
                   id={`settings-target-${exercise.id}`}
                   value={exercise.currentTarget}
                   min={1}

@@ -333,3 +333,16 @@ test('a stored 0-second timed success loads as unsuccessful', () => {
   expect(loadTodayRecord()?.plank.success).toBe(false)
   expect(loadTodayRecord()?.deadhang.success).toBe(false)
 })
+
+test('saveRecord keeps every other stored entry as it was, including ones the strict reader rejects', () => {
+  const missingTarget = { ...sampleRecord('2026-02-10'), plank: { actual_sec: 45, success: true }, extra: 'kept' }
+  const unreadable = { date: '2026-02-11', note: 'no exercises' }
+  const readable = { ...sampleRecord('2026-02-12'), extra: 'kept' }
+  localStorage.setItem('daily-records', JSON.stringify([missingTarget, unreadable, null, readable]))
+
+  saveRecord(sampleRecord('2026-02-18'))
+  const updated = { ...sampleRecord('2026-02-18'), fatigue: 0.9 }
+  saveRecord(updated)
+
+  expect(JSON.parse(localStorage.getItem('daily-records') ?? '')).toEqual([missingTarget, unreadable, null, readable, updated])
+})

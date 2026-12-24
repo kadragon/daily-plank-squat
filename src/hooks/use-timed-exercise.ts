@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createVisibilityTracker, getInactiveTimeRatio, onVisibilityChange, type VisibilityTracker } from './use-visibility'
 import { createPlankTimer, type PlankTimer as DomainPlankTimer } from '../models/plank-timer'
+import { resolveTimedExerciseState } from '../state/initial-state'
 import type { ExerciseRecord, PlankState } from '../types'
 import { nowMs } from '../utils/now-ms'
 
@@ -33,6 +34,12 @@ export interface UseTimedExerciseReturn {
   handlePause: () => void
   handleResume: () => void
   handleCancel: () => void
+  /** Discards the live values and starts over from the given ones, as if the app had just opened. */
+  restart: (from: Required<ExerciseRecord>) => void
+}
+
+function createLoggedTracker(logged: boolean, actualSec: number, inactiveTimeRatio: number): VisibilityTracker {
+  return { ...createVisibilityTracker(), hiddenDurationMs: logged ? inactiveTimeRatio * actualSec * 1000 : 0 }
 }
 
 // Re-judging only downgrades: a cancelled run never finished, so a lowered target does not make it a success.
@@ -59,10 +66,9 @@ export function useTimedExercise({
 }: UseTimedExerciseOptions): UseTimedExerciseReturn {
   const timerRef = useRef<DomainPlankTimer | null>(null)
   // A restored logged result has no live tracker; seed one with the stored ratio so later persists keep its flag.
-  const visibilityTrackerRef = useRef<VisibilityTracker>({
-    ...createVisibilityTracker(),
-    hiddenDurationMs: initialLogged ? initialInactiveTimeRatio * initialActualSec * 1000 : 0,
-  })
+  const visibilityTrackerRef = useRef<VisibilityTracker>(
+    createLoggedTracker(initialLogged, initialActualSec, initialInactiveTimeRatio),
+  )
   // Tracker of the run behind `result`; `visibilityTrackerRef` moves on to a rerun as soon as it starts.
   const loggedVisibilityTrackerRef = useRef(visibilityTrackerRef.current)
   const completedElapsedMsRef = useRef(initialActualSec * 1000)
@@ -146,6 +152,23 @@ export function useTimedExercise({
       setState('CANCELLED')
     }
   }, [logRun, requestPersist, syncState])
+
+  const restart = useCallback((from: Required<ExerciseRecord>) => {
+    const isLogged = from.actual_sec > 0
+    // As in initial-state.ts: a raised target may have downgraded `success`, but the run itself was not cancelled.
+    const success = isLogged && !from.cancelled
+    timerRef.current = createPlankTimer()
+    visibilityTrackerRef.current = createLoggedTracker(isLogged, from.actual_sec, from.inactive_time_ratio)
+    loggedVisibilityTrackerRef.current = visibilityTrackerRef.current
+    completedElapsedMsRef.current = from.actual_sec * 1000
+    previousResultRef.current = null
+    setState(resolveTimedExerciseState(isLogged, success))
+    setElapsedMs(from.actual_sec * 1000)
+    setCountdownMs(0)
+    setResult({ actualSec: from.actual_sec, success })
+    setLogged(isLogged)
+    setEarlierResultKept(false)
+  }, [])
 
   // Hidden time counts against the run in progress; returning to the page refreshes the display at once.
   useEffect(() => {
@@ -250,5 +273,6 @@ export function useTimedExercise({
     handlePause,
     handleResume,
     handleCancel,
+    restart,
   }
 }

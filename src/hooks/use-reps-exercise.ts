@@ -6,7 +6,10 @@ import {
   type SquatCounter as DomainSquatCounter,
 } from '../models/squat-counter'
 import { computeSquatSuccess } from '../state/initial-state'
-import type { PersistReason } from '../state/build-daily-record'
+import type { PersistReason, RepsResult } from '../state/build-daily-record'
+
+// Reps have no end signal other than 완료, so a set left alone this long counts as over.
+export const REPS_SET_IDLE_MS = 5 * 60_000
 
 export interface GoalAlertCallbacks {
   onProgress: (count: number, target: number) => void
@@ -32,6 +35,11 @@ export interface UseRepsExerciseReturn {
   setTarget: (value: number) => void
   handleDoneRepsChange: (rawValue: string) => void
   handleComplete: () => void
+  /** Tells whether a count is being typed; until it is applied it is not part of the set yet. */
+  handleEditing: (editing: boolean) => void
+  isSetInProgress: () => boolean
+  /** Discards the live values and starts over from the given ones, as if the app had just opened. */
+  restart: (from: RepsResult) => void
 }
 
 export function useRepsExercise({
@@ -50,6 +58,20 @@ export function useRepsExercise({
     counterRef.current.count = initialCount
   }
 
+  // Wall-clock time, because performance.now() may stand still while the device sleeps.
+  const lastActivityAtRef = useRef<number | null>(null)
+
+  const editingAtRef = useRef<number | null>(null)
+
+  const handleEditing = useCallback((editing: boolean) => {
+    editingAtRef.current = editing ? Date.now() : null
+  }, [])
+
+  const isSetInProgress = useCallback(
+    () => [lastActivityAtRef.current, editingAtRef.current].some((at) => at !== null && Date.now() - at < REPS_SET_IDLE_MS),
+    [],
+  )
+
   const [count, setCount] = useState(initialCount)
   const [target, setTarget] = useState(initialTarget)
   const [success, setSuccess] = useState(initialSuccess)
@@ -62,6 +84,7 @@ export function useRepsExercise({
     } else {
       counterRef.current.count = nextCount
     }
+    lastActivityAtRef.current = Date.now()
     setCount(nextCount)
     setSuccess(computeSquatSuccess(nextCount, target))
     goalAlerts.onProgress(nextCount, target)
@@ -84,6 +107,7 @@ export function useRepsExercise({
       counterRef.current.count = target
     }
     const finalCount = completeSquatCounter(counterRef.current)
+    lastActivityAtRef.current = null
     setCount(finalCount)
     goalAlerts.onProgress(finalCount, target)
     setSuccess(computeSquatSuccess(finalCount, target))
@@ -91,6 +115,16 @@ export function useRepsExercise({
     onComplete(finalCount, target)
     requestPersist(persistReason)
   }, [target, goalAlerts, persistReason, requestPersist, onComplete])
+
+  const restart = useCallback((from: RepsResult) => {
+    if (counterRef.current) counterRef.current.count = from.count
+    lastActivityAtRef.current = null
+    editingAtRef.current = null
+    setCount(from.count)
+    setTarget(from.target)
+    setSuccess(from.success)
+    setCompleted(from.completed)
+  }, [])
 
   return {
     count,
@@ -101,5 +135,8 @@ export function useRepsExercise({
     setTarget: updateTarget,
     handleDoneRepsChange,
     handleComplete,
+    handleEditing,
+    isSetInProgress,
+    restart,
   }
 }

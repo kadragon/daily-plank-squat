@@ -12,6 +12,8 @@ interface SquatCounterProps {
   saveFeedbackTone?: 'info' | 'success' | 'error'
   onDoneRepsChange?: (rawValue: string) => void
   onComplete?: () => void
+  onEditing?: (editing: boolean) => void
+  day?: string
 }
 
 export default function SquatCounter(props: SquatCounterProps) {

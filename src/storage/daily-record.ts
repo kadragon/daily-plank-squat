@@ -163,7 +163,7 @@ function asDailyRecord(value: unknown, allowMissingTarget: boolean): DailyRecord
   }
 }
 
-function readAll(allowMissingTarget = false): DailyRecord[] {
+function readStoredEntries(): unknown[] {
   if (!hasLocalStorage()) return []
 
   const raw = localStorage.getItem(STORAGE_KEY)
@@ -175,9 +175,11 @@ function readAll(allowMissingTarget = false): DailyRecord[] {
   } catch {
     return []
   }
-  if (!Array.isArray(parsed)) return []
+  return Array.isArray(parsed) ? parsed : []
+}
 
-  return parsed
+function readAll(allowMissingTarget = false): DailyRecord[] {
+  return readStoredEntries()
     .map((record) => asDailyRecord(record, allowMissingTarget))
     .filter((record): record is DailyRecord => record !== null)
 }
@@ -185,14 +187,15 @@ function readAll(allowMissingTarget = false): DailyRecord[] {
 export function saveRecord(record: DailyRecord): void {
   if (!hasLocalStorage()) return
 
-  const records = readAll()
-  const existingIndex = records.findIndex((item) => item.date === record.date)
+  // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
+  const entries = readStoredEntries()
+  const existingIndex = entries.findIndex((entry) => isRecord(entry) && entry.date === record.date)
   if (existingIndex >= 0) {
-    records[existingIndex] = record
+    entries[existingIndex] = record
   } else {
-    records.push(record)
+    entries.push(record)
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
 }
 
 export function loadAllRecords(): DailyRecord[] {

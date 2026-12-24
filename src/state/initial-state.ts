@@ -54,14 +54,17 @@ function reachedTarget(record: ExerciseRecord | undefined): boolean {
   return record.cancelled === undefined ? record.success : !record.cancelled
 }
 
-function resolveTimedExerciseState(logged: boolean, success: boolean | undefined): PlankState {
+export function resolveTimedExerciseState(logged: boolean, success: boolean | undefined): PlankState {
   if (!logged) return 'IDLE'
   return success ? 'COMPLETED' : 'CANCELLED'
 }
 
 export function createInitialAppState(initialPlankState?: PlankState): InitialAppState {
-  const records = loadAllRecords()
-  const today = getTodayDateKey()
+  return createDayState(loadAllRecords(), getTodayDateKey(), initialPlankState)
+}
+
+/** What the app shows for `today` when it is opened, or when the date changes while it is open. */
+export function createDayState(records: DailyRecord[], today: string, initialPlankState?: PlankState): InitialAppState {
   const summary = summarizeDay(records, today)
   const { todayRecord } = summary
   const historyBeforeToday = records.filter((record) => record.date < today)

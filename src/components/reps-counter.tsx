@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EXERCISE_LABEL, REPS_COPY, formatReps, formatTomorrowRecommendation } from '../locales/ko'
 
 function isValidDraft(value: string): boolean {
@@ -19,6 +19,10 @@ interface RepsCounterProps {
   saveFeedbackTone?: 'info' | 'success' | 'error'
   onDoneRepsChange?: (rawValue: string) => void
   onComplete?: () => void
+  /** Called with true while a count is being typed and with false once that entry is closed. */
+  onEditing?: (editing: boolean) => void
+  /** Day the count belongs to; a new day drops an open entry instead of applying it to that day. */
+  day?: string
 }
 
 export default function RepsCounter({
@@ -35,11 +39,22 @@ export default function RepsCounter({
   saveFeedbackTone = 'info',
   onDoneRepsChange,
   onComplete,
+  onEditing,
+  day,
 }: RepsCounterProps) {
   const goalReached = targetReps > 0 && count >= targetReps
   const [draft, setDraft] = useState<string | null>(null)
   // Set when the edit was already closed (submit/Escape) so a blur fired by unmounting the input is ignored.
   const editClosedRef = useRef(false)
+  const [draftDay, setDraftDay] = useState(day)
+  if (draftDay !== day) {
+    editClosedRef.current = true
+    setDraftDay(day)
+    setDraft(null)
+  }
+
+  // Leaving the screen discards an open entry.
+  useEffect(() => () => onEditing?.(false), [onEditing])
 
   // A button tap may not blur the input (e.g. iOS Safari), so buttons resolve an open draft themselves.
   const adjustBase = draft !== null && isValidDraft(draft) ? Number(draft) : count
@@ -48,6 +63,7 @@ export default function RepsCounter({
     if (draft !== null) {
       editClosedRef.current = true
       setDraft(null)
+      onEditing?.(false)
     }
     onDoneRepsChange?.(String(Math.max(0, adjustBase + delta)))
   }
@@ -60,6 +76,7 @@ export default function RepsCounter({
   function openDraft() {
     editClosedRef.current = false
     setDraft(String(count))
+    onEditing?.(true)
   }
 
   function closeDraft(commit: boolean) {
@@ -67,6 +84,7 @@ export default function RepsCounter({
     editClosedRef.current = true
     if (commit && draft !== null && isValidDraft(draft) && Number(draft) !== count) onDoneRepsChange?.(draft)
     setDraft(null)
+    onEditing?.(false)
   }
 
   return (
@@ -105,7 +123,10 @@ export default function RepsCounter({
                 // biome-ignore lint/a11y/noAutofocus: the input only exists after the user taps the count to edit it
                 autoFocus
                 value={draft}
-                onInput={(event) => setDraft((event.currentTarget as HTMLInputElement).value)}
+                onInput={(event) => {
+                  setDraft((event.currentTarget as HTMLInputElement).value)
+                  onEditing?.(true)
+                }}
                 onBlur={() => closeDraft(true)}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') closeDraft(false)

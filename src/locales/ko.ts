@@ -94,6 +94,14 @@ export const SAVE_FEEDBACK = {
   failed: '저장하지 못했습니다. 다시 시도하세요.',
 } as const
 
+export const DAY_COPY = {
+  savedToStartDay: (date: string) => {
+    const [, month, day] = date.split('-').map(Number)
+    return `자정 전에 시작한 운동이라 ${month}월 ${day}일 기록에 저장했습니다.`
+  },
+  startDayNotSaved: '방금 끝낸 운동을 저장하지 못했습니다. 다음에 저장할 때 다시 시도합니다.',
+} as const
+
 export const TIMER_COPY = {
   plankTitle: '플랭크 타이머',
   deadhangTitle: '데드행 타이머',
