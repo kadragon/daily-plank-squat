@@ -7,6 +7,8 @@ interface ExerciseTarget {
   label: string
   currentTarget: number
   unit: string
+  /** A session is in progress, so the exercise cannot be turned off. */
+  unfinished?: boolean
 }
 
 interface SettingsProps {
@@ -40,11 +42,18 @@ export default function Settings({
                   type="checkbox"
                   aria-label={SETTINGS_COPY.toggleAriaLabel(exercise.label)}
                   checked={enabled}
+                  disabled={exercise.unfinished}
+                  aria-describedby={exercise.unfinished ? `settings-toggle-note-${exercise.id}` : undefined}
                   onChange={(e) => onToggleExercise(exercise.id, e.currentTarget.checked)}
                 />
                 <span className="settings__toggle-track" />
                 {exercise.label}
               </label>
+              {exercise.unfinished ? (
+                <p id={`settings-toggle-note-${exercise.id}`} className="settings__toggle-note">
+                  {SETTINGS_COPY.unfinishedNote}
+                </p>
+              ) : null}
               <div className="settings__target-row">
                 <label className="settings__target-label" htmlFor={`settings-target-${exercise.id}`}>
                   {SETTINGS_COPY.target}

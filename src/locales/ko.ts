@@ -132,6 +132,7 @@ export const SETTINGS_COPY = {
   timer: '타이머',
   countdown: '카운트다운',
   toggleAriaLabel: (exerciseName: string) => `${exerciseName} 활성화`,
+  unfinishedNote: '진행 중인 운동은 끝낸 뒤에 끌 수 있습니다.',
 } as const
 
 export const SUMMARY_COPY = {

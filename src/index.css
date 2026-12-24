@@ -1270,6 +1270,20 @@ body {
   box-shadow: 0 0 0 2px var(--focus);
 }
 
+.settings__toggle-label:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.settings__toggle-label input:disabled + .settings__toggle-track {
+  opacity: 0.4;
+}
+
+.settings__toggle-note {
+  margin: 0;
+  color: var(--mute);
+  font-size: 0.85rem;
+}
+
 .settings__target-row {
   display: flex;
   align-items: center;
