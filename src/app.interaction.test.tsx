@@ -471,6 +471,85 @@ test('A blank countdown in settings is not applied, an entered 0 is', () => {
   expect(savedCountdown()).toBe(0)
 })
 
+// happy-dom never puts a controlled value back after a rejected key, so check that part in a real browser.
+function typeKeys(input: HTMLInputElement, keys: string[]) {
+  for (const key of keys) {
+    const value = key === 'Backspace' ? input.value.slice(0, -1) : input.value + key
+    fireEvent.input(input, { target: { value } })
+  }
+}
+
+test('A squat target cleared with backspace and retyped in settings is saved as typed', () => {
+  const view = render(<App initialView="settings" />)
+  const input = view.container.querySelector<HTMLInputElement>('#settings-target-squat')
+  if (!input) throw new Error('squat settings target input not found')
+  setNumberInputValue(input, '20')
+  fireEvent.blur(input)
+
+  typeKeys(input, ['Backspace', 'Backspace'])
+  expect(input.value).toBe('')
+  typeKeys(input, ['4', '5'])
+  fireEvent.blur(input)
+
+  expect(input.value).toBe('45')
+  expect(readStoredRecords()[0]?.squat.target_reps).toBe(45)
+})
+
+test('A countdown cleared with backspace and retyped in settings is saved as typed', () => {
+  const view = render(<App initialView="settings" />)
+  const input = view.container.querySelector<HTMLInputElement>('#settings-countdown-sec')
+  if (!input) throw new Error('countdown settings input not found')
+  expect(input.value).toBe('5')
+
+  typeKeys(input, ['Backspace', '9'])
+  fireEvent.blur(input)
+
+  expect(input.value).toBe('9')
+  expect(JSON.parse(happyWindow.localStorage.getItem('app-settings') ?? '{}').countdownSec).toBe(9)
+})
+
+test('A settings field left blank keeps the value from before the edit', () => {
+  seedTodayRecord({ squat: { target_reps: 20, actual_reps: 0, success: false } })
+  const view = render(<App initialView="settings" />)
+  const target = view.container.querySelector<HTMLInputElement>('#settings-target-squat')
+  const countdown = view.container.querySelector<HTMLInputElement>('#settings-countdown-sec')
+  if (!target || !countdown) throw new Error('settings inputs not found')
+
+  // Backspacing 20 passes through 2, which must not survive once the field is blank.
+  typeKeys(target, ['Backspace', 'Backspace'])
+  expect(readStoredRecords()[0]?.squat.target_reps).toBe(20)
+  fireEvent.blur(target)
+  expect(target.value).toBe('20')
+
+  typeKeys(countdown, ['Backspace'])
+  expect(countdown.value).toBe('')
+  fireEvent.blur(countdown)
+  expect(countdown.value).toBe('5')
+})
+
+test('A settings target typed with a letter in it is not read as an exponent', () => {
+  const view = render(<App initialView="settings" />)
+  const input = view.container.querySelector<HTMLInputElement>('#settings-target-squat')
+  if (!input) throw new Error('squat settings target input not found')
+
+  typeKeys(input, ['Backspace', 'Backspace', '2', 'e', '3'])
+  fireEvent.blur(input)
+
+  expect(input.value).toBe('2')
+  expect(readStoredRecords()[0]?.squat.target_reps).toBe(2)
+})
+
+test('An out-of-range countdown in settings returns to the saved value on blur', () => {
+  const view = render(<App initialView="settings" />)
+  const input = view.container.querySelector<HTMLInputElement>('#settings-countdown-sec')
+  if (!input) throw new Error('countdown settings input not found')
+
+  typeKeys(input, ['9'])
+  expect(input.value).toBe('59')
+  fireEvent.blur(input)
+  expect(input.value).toBe('5')
+})
+
 test('Lowering a reps target in settings below the done count marks the exercise successful', async () => {
   seedTodayRecord({ squat: { target_reps: 20, actual_reps: 15, success: false } })
   const view = render(<App initialView="settings" />)
