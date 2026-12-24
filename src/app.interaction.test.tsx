@@ -1418,4 +1418,76 @@ describe('App left open past midnight', () => {
     expect(storedRecord(FIRST_DAY)).toEqual(firstDay)
     expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(8)
   })
+
+  test('Finishing an overnight hold keeps what another window saved for today', async () => {
+    const view = render(<App initialView="plank" />)
+    tap(view.getByRole('button', { name: '시작' }))
+    skippedMs += 20_000
+    tap(view.getByRole('button', { name: '일시정지' }))
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+    openChip(view, '스쿼트')
+    tap(view.getByRole('button', { name: '5회 추가' }))
+    const today = storedRecord(NEXT_DAY)
+    const otherWindow = { ...today, squat: { ...today.squat, actual_reps: 10 } }
+    happyWindow.localStorage.setItem('daily-records', JSON.stringify([otherWindow]))
+
+    openChip(view, '플랭크')
+    await longPress(view.getByRole('button', { name: '취소' }))
+
+    expect(storedRecord(FIRST_DAY).plank.actual_sec).toBe(20)
+    expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(10)
+    expect(storedRecord(NEXT_DAY).fatigue).not.toBe(today.fatigue)
+  })
+
+  test.each([
+    ['closed with Escape', (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Escape' })],
+    ['confirmed unchanged', (input: HTMLInputElement) => fireEvent.submit(input.form as HTMLFormElement)],
+  ])('A direct entry opened before midnight and %s does not hold the next set back', (_name, close) => {
+    const view = render(<App initialView="squat" />)
+    close(openDoneRepsEntry(view, 'squat'))
+
+    setClock(NEXT_DAY, '00:01')
+    tap(view.getByRole('button', { name: '1회 추가' }))
+
+    expect(readStoredRecords().map((record) => record.date)).toEqual([NEXT_DAY])
+  })
+
+  test('A direct entry left behind by switching exercises does not hold the next set back', () => {
+    const view = render(<App initialView="squat" />)
+    openDoneRepsEntry(view, 'squat')
+    openChip(view, '푸시업')
+
+    setClock(NEXT_DAY, '00:01')
+    openChip(view, '스쿼트')
+    tap(view.getByRole('button', { name: '1회 추가' }))
+
+    expect(readStoredRecords().map((record) => record.date)).toEqual([NEXT_DAY])
+  })
+
+  test('The note about an unsaved overnight hold changes once a later save stores it', async () => {
+    const view = render(<App initialView="plank" />)
+    tap(view.getByRole('button', { name: '시작' }))
+    skippedMs += 20_000
+    tap(view.getByRole('button', { name: '일시정지' }))
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+    const cancel = view.getByRole('button', { name: '취소' })
+    const originalSetItem = happyWindow.localStorage.setItem
+    Object.defineProperty(happyWindow.localStorage, 'setItem', { configurable: true, value: () => { throw new Error('storage failed') } })
+    try {
+      await longPress(cancel)
+    } finally {
+      Object.defineProperty(happyWindow.localStorage, 'setItem', { configurable: true, value: originalSetItem })
+    }
+    expect(view.getByText(/저장하지 못했습니다/)).toBeTruthy()
+
+    openChip(view, '스쿼트')
+    tap(view.getByRole('button', { name: '1회 추가' }))
+    openChip(view, '플랭크')
+
+    expect(storedRecord(FIRST_DAY).plank.actual_sec).toBe(20)
+    expect(view.queryByText(/저장하지 못했습니다/)).toBeNull()
+    expect(view.getByText('자정 전에 시작한 운동이라 1월 5일 기록에 저장했습니다.')).toBeTruthy()
+  })
 })

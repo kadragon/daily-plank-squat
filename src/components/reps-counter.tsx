@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EXERCISE_LABEL, REPS_COPY, formatReps, formatTomorrowRecommendation } from '../locales/ko'
 
 function isValidDraft(value: string): boolean {
@@ -19,8 +19,8 @@ interface RepsCounterProps {
   saveFeedbackTone?: 'info' | 'success' | 'error'
   onDoneRepsChange?: (rawValue: string) => void
   onComplete?: () => void
-  /** Called while a count is being typed, before it is applied. */
-  onEditing?: () => void
+  /** Called with true while a count is being typed and with false once that entry is closed. */
+  onEditing?: (editing: boolean) => void
   /** Day the count belongs to; a new day drops an open entry instead of applying it to that day. */
   day?: string
 }
@@ -53,6 +53,9 @@ export default function RepsCounter({
     setDraft(null)
   }
 
+  // Leaving the screen discards an open entry.
+  useEffect(() => () => onEditing?.(false), [onEditing])
+
   // A button tap may not blur the input (e.g. iOS Safari), so buttons resolve an open draft themselves.
   const adjustBase = draft !== null && isValidDraft(draft) ? Number(draft) : count
 
@@ -60,6 +63,7 @@ export default function RepsCounter({
     if (draft !== null) {
       editClosedRef.current = true
       setDraft(null)
+      onEditing?.(false)
     }
     onDoneRepsChange?.(String(Math.max(0, adjustBase + delta)))
   }
@@ -72,7 +76,7 @@ export default function RepsCounter({
   function openDraft() {
     editClosedRef.current = false
     setDraft(String(count))
-    onEditing?.()
+    onEditing?.(true)
   }
 
   function closeDraft(commit: boolean) {
@@ -80,6 +84,7 @@ export default function RepsCounter({
     editClosedRef.current = true
     if (commit && draft !== null && isValidDraft(draft) && Number(draft) !== count) onDoneRepsChange?.(draft)
     setDraft(null)
+    onEditing?.(false)
   }
 
   return (
@@ -120,7 +125,7 @@ export default function RepsCounter({
                 value={draft}
                 onInput={(event) => {
                   setDraft((event.currentTarget as HTMLInputElement).value)
-                  onEditing?.()
+                  onEditing?.(true)
                 }}
                 onBlur={() => closeDraft(true)}
                 onKeyDown={(event) => {

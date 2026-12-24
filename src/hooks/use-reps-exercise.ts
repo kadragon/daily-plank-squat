@@ -35,8 +35,8 @@ export interface UseRepsExerciseReturn {
   setTarget: (value: number) => void
   handleDoneRepsChange: (rawValue: string) => void
   handleComplete: () => void
-  /** Notes that the user is entering reps, before the count itself changes. */
-  noteActivity: () => void
+  /** Tells whether a count is being typed; until it is applied it is not part of the set yet. */
+  handleEditing: (editing: boolean) => void
   isSetInProgress: () => boolean
   /** Discards the live values and starts over from the given ones, as if the app had just opened. */
   restart: (from: RepsResult) => void
@@ -61,12 +61,14 @@ export function useRepsExercise({
   // Wall-clock time, because performance.now() may stand still while the device sleeps.
   const lastActivityAtRef = useRef<number | null>(null)
 
-  const noteActivity = useCallback(() => {
-    lastActivityAtRef.current = Date.now()
+  const editingAtRef = useRef<number | null>(null)
+
+  const handleEditing = useCallback((editing: boolean) => {
+    editingAtRef.current = editing ? Date.now() : null
   }, [])
 
   const isSetInProgress = useCallback(
-    () => lastActivityAtRef.current !== null && Date.now() - lastActivityAtRef.current < REPS_SET_IDLE_MS,
+    () => [lastActivityAtRef.current, editingAtRef.current].some((at) => at !== null && Date.now() - at < REPS_SET_IDLE_MS),
     [],
   )
 
@@ -82,12 +84,12 @@ export function useRepsExercise({
     } else {
       counterRef.current.count = nextCount
     }
-    noteActivity()
+    lastActivityAtRef.current = Date.now()
     setCount(nextCount)
     setSuccess(computeSquatSuccess(nextCount, target))
     goalAlerts.onProgress(nextCount, target)
     requestPersist()
-  }, [target, goalAlerts, requestPersist, noteActivity])
+  }, [target, goalAlerts, requestPersist])
 
   const updateTarget = useCallback((value: number) => {
     setTarget(value)
@@ -117,6 +119,7 @@ export function useRepsExercise({
   const restart = useCallback((from: RepsResult) => {
     if (counterRef.current) counterRef.current.count = from.count
     lastActivityAtRef.current = null
+    editingAtRef.current = null
     setCount(from.count)
     setTarget(from.target)
     setSuccess(from.success)
@@ -132,7 +135,7 @@ export function useRepsExercise({
     setTarget: updateTarget,
     handleDoneRepsChange,
     handleComplete,
-    noteActivity,
+    handleEditing,
     isSetInProgress,
     restart,
   }

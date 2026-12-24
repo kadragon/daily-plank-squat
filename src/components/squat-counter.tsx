@@ -12,7 +12,7 @@ interface SquatCounterProps {
   saveFeedbackTone?: 'info' | 'success' | 'error'
   onDoneRepsChange?: (rawValue: string) => void
   onComplete?: () => void
-  onEditing?: () => void
+  onEditing?: (editing: boolean) => void
   day?: string
 }
 

@@ -106,7 +106,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     () => summarizeDay(ledger.records, ledger.today),
     [ledger.records, ledger.today],
   )
-  const [lateNotice, setLateNotice] = useState<{ id: ExerciseId, text: string } | null>(null)
+  const [lateNotice, setLateNotice] = useState<{ id: ExerciseId, startDay: string } | null>(null)
   const [appSettings, setAppSettings] = useState<AppSettings>(() => loadSettings())
   const enabledExerciseViews = useMemo(() => getEnabledExerciseViews(appSettings), [appSettings])
   const [view, setView] = useState<AppView>(() => resolveView(initialView, appSettings))
@@ -422,7 +422,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     const before = ledgerRef.current
     const touched = [...touchedRef.current]
     touchedRef.current.clear()
-    const saved = saveOpenDays(before, getLiveSlots(), touched, storeRecord)
+    const saved = saveOpenDays(before, getLiveSlots(), touched, storeRecord, loadAllRecords)
 
     if (!saved.unsaved.includes(saved.today)) setTargetUnsaved(false)
     else if (reason === 'settings-target') setTargetUnsaved(true)
@@ -444,10 +444,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     applyDayRoll(roll)
     // The finished exercise now shows the new day, so say where its result went.
     const finished = touched.find((id) => roll.restart.includes(id))
-    if (!finished) return
-    const startDay = before.owners[finished]
-    const text = saved.unsaved.includes(startDay) ? DAY_COPY.startDayNotSaved : DAY_COPY.savedToStartDay(startDay)
-    setLateNotice({ id: finished, text })
+    if (finished) setLateNotice({ id: finished, startDay: before.owners[finished] })
   })
 
   useEffect(() => {
@@ -536,7 +533,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               saveFeedbackTone={squatSaveFeedback?.tone}
               onDoneRepsChange={squat.handleDoneRepsChange}
               onComplete={squat.handleComplete}
-              onEditing={squat.noteActivity}
+              onEditing={squat.handleEditing}
               day={ledger.owners.squat}
             />
           )
@@ -560,7 +557,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               saveFeedbackTone={pushupSaveFeedback?.tone}
               onDoneRepsChange={pushup.handleDoneRepsChange}
               onComplete={pushup.handleComplete}
-              onEditing={pushup.noteActivity}
+              onEditing={pushup.handleEditing}
               day={ledger.owners.pushup}
             />
           )
@@ -607,7 +604,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               saveFeedbackTone={dumbbellSaveFeedback?.tone}
               onDoneRepsChange={dumbbellExercise.handleDoneRepsChange}
               onComplete={dumbbellExercise.handleComplete}
-              onEditing={dumbbellExercise.noteActivity}
+              onEditing={dumbbellExercise.handleEditing}
               day={ledger.owners.dumbbell}
             />
           )
@@ -695,7 +692,11 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           <div className={`view-stage${isScrollableView(view) ? ' view-stage--scrollable' : ''}`}>
             {renderView()}
           </div>
-          {showLateNotice ? <div className="wake-lock-notice" role="status">{lateNotice.text}</div> : null}
+          {showLateNotice ? (
+            <div className="wake-lock-notice" role="status">
+              {ledger.unsaved.includes(lateNotice.startDay) ? DAY_COPY.startDayNotSaved : DAY_COPY.savedToStartDay(lateNotice.startDay)}
+            </div>
+          ) : null}
         </main>
         <nav className="nav app-tabbar" aria-label={APP_COPY.navLabel} data-swipe-ignore="true">
           {TAB_ITEMS.map((item) => (

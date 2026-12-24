@@ -108,6 +108,7 @@ export function saveOpenDays(
   live: DaySlots,
   touched: Iterable<ExerciseId>,
   save: (record: DailyRecord) => boolean,
+  loadRecords: () => DailyRecord[],
 ): DayLedger {
   const slots = { ...ledger.slots }
   const unsaved: string[] = []
@@ -122,9 +123,17 @@ export function saveOpenDays(
 
   const dates = new Set([...ledger.unsaved, ...Array.from(touched, (id) => ledger.owners[id])])
   for (const date of [...dates].toSorted()) write(date)
-  // A result saved for an earlier day changes the fatigue stored with today's record.
-  const earlierDaySaved = records !== ledger.records && !dates.has(ledger.today)
-  if (earlierDaySaved && records.some((record) => record.date === ledger.today)) write(ledger.today)
+
+  // A result saved for an earlier day changes the fatigue stored with today's record. Nothing was done for today
+  // here, so its results come from storage, where another window may have saved newer ones.
+  if (records !== ledger.records && !dates.has(ledger.today)) {
+    const stored = loadRecords()
+    if (stored.some((record) => record.date === ledger.today)) {
+      const results = slotsFromState(createDayState(stored, ledger.today))
+      const built = buildDailyRecord({ today: ledger.today, records, ...results })
+      if (save(built.record)) records = built.records
+    }
+  }
 
   return { ...ledger, records, slots, unsaved }
 }
