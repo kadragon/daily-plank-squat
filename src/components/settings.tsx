@@ -92,7 +92,7 @@ export default function Settings({
             value={settings.countdownSec}
             onInput={(e) => {
               const raw = (e.currentTarget as HTMLInputElement).value
-              if (raw === '') return
+              if (raw.trim() === '') return
               const val = Number(raw)
               if (Number.isInteger(val) && val >= 0 && val <= 10) onChangeCountdownSec?.(val)
             }}
