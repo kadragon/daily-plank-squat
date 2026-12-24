@@ -17,6 +17,8 @@ export interface DayLedger {
   slots: Record<string, DaySlots>
   /** Days whose values could not be stored yet; the next save retries them. */
   unsaved: string[]
+  /** Days whose stored fatigue predates a result saved for an earlier day; the next save retries them. */
+  staleFatigue: string[]
 }
 
 function timedSlot(target: number, actual: number, reachedTarget: boolean, inactiveTimeRatio: number): Required<ExerciseRecord> {
@@ -48,6 +50,7 @@ export function createDayLedger(state: InitialAppState): DayLedger {
     owners: { plank: today, squat: today, pushup: today, deadhang: today, dumbbell: today },
     slots: { [today]: slotsFromState(state) },
     unsaved: [],
+    staleFatigue: [],
   }
 }
 
@@ -124,18 +127,21 @@ export function saveOpenDays(
   const dates = new Set([...ledger.unsaved, ...Array.from(touched, (id) => ledger.owners[id])])
   for (const date of [...dates].toSorted()) write(date)
 
-  // A result saved for an earlier day changes the fatigue stored with today's record. Nothing was done for today
-  // here, so its results come from storage, where another window may have saved newer ones.
-  if (records !== ledger.records && !dates.has(ledger.today)) {
+  // A result saved for an earlier day changes the fatigue stored with today's record. Nothing was done for that
+  // record here, so both its results and the days before it come from storage: another window may have saved newer ones.
+  const stale = new Set(ledger.staleFatigue)
+  if (records !== ledger.records) stale.add(ledger.today)
+  const staleFatigue = [...stale].toSorted().filter((date) => {
+    if (dates.has(date)) return false
     const stored = loadRecords()
-    if (stored.some((record) => record.date === ledger.today)) {
-      const results = slotsFromState(createDayState(stored, ledger.today))
-      const built = buildDailyRecord({ today: ledger.today, records, ...results })
-      if (save(built.record)) records = built.records
-    }
-  }
+    if (!stored.some((record) => record.date === date)) return false
+    const built = buildDailyRecord({ today: date, records: stored, ...slotsFromState(createDayState(stored, date)) })
+    if (!save(built.record)) return true
+    records = built.records
+    return false
+  })
 
-  return { ...ledger, records, slots, unsaved }
+  return { ...ledger, records, slots, unsaved, staleFatigue }
 }
 
 /** Changes today's target of an exercise whose live values still belong to an earlier day. */
