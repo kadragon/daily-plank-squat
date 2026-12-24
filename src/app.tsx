@@ -8,7 +8,6 @@ import WorkoutHistory from './components/workout-history'
 import { useRepsExercise } from './hooks/use-reps-exercise'
 import { useSwipeNavigation } from './hooks/use-swipe-navigation'
 import { useTimedExercise } from './hooks/use-timed-exercise'
-import { useWorkoutVisibility } from './hooks/use-workout-visibility'
 import { useWorkoutWakeLock } from './hooks/use-workout-wake-lock'
 import { createGoalAlerts, playGoalFeedback } from './models/goal-alerts'
 import {
@@ -121,7 +120,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialInactiveTimeRatio: initial.plankInactiveTimeRatio,
     targetSec: plankTargetSec,
     countdownSec: appSettings.countdownSec,
-    otherTimerRunning: false,
     onProgressSeconds: onPlankProgressSeconds,
     requestPersist,
   })
@@ -134,7 +132,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialInactiveTimeRatio: initial.deadhangInactiveTimeRatio,
     targetSec: deadhangTargetSec,
     countdownSec: appSettings.countdownSec,
-    otherTimerRunning: false,
     onProgressSeconds: onDeadhangProgressSeconds,
     requestPersist,
   })
@@ -248,9 +245,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   // Swipe navigation
   const swipe = useSwipeNavigation({ activeNavViews: enabledExerciseViews, view, setView })
-
-  // Visibility tracking
-  useWorkoutVisibility(plank, deadhang)
 
   // Wake lock
   const wakeLockNotice = useWorkoutWakeLock(plank.state, deadhang.state, initialWakeLockNotice)

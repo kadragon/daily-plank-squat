@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
-import { act, cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, fireEvent, renderHook } from '@testing-library/react'
 import { Window } from 'happy-dom'
 import { useTimedExercise } from './use-timed-exercise'
 
@@ -47,9 +47,15 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  Reflect.deleteProperty(document, 'hidden')
   nowSpy?.mockRestore()
   Object.assign(globalThis, originalFrameApi)
 })
+
+function setDocumentHidden(hidden: boolean) {
+  Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+  fireEvent(document, new Event('visibilitychange'))
+}
 
 function renderTimed(
   initial: { actualSec: number, success: boolean, logged: boolean, inactiveTimeRatio?: number },
@@ -65,7 +71,6 @@ function renderTimed(
     initialInactiveTimeRatio: initial.inactiveTimeRatio ?? 0,
     targetSec,
     countdownSec,
-    otherTimerRunning: false,
     onProgressSeconds: () => {},
     requestPersist: () => { persisted.push(now) },
   }), { initialProps: { targetSec: initialTargetSec } })
@@ -101,8 +106,10 @@ test('cancelling a longer rerun replaces the earlier unsuccessful result', () =>
   const { view } = renderTimed({ actualSec: 20, success: false, logged: true })
 
   act(() => view.result.current.handleStart())
-  view.result.current.visibilityTrackerRef.current.hiddenDurationMs = 18_100
-  now += 45_250
+  setDocumentHidden(true)
+  now += 18_100
+  setDocumentHidden(false)
+  now += 27_150
   act(() => view.result.current.handleCancel())
 
   expect(view.result.current.result).toEqual({ actualSec: 45, success: false })
@@ -166,11 +173,13 @@ test('a rerun that reaches the target replaces an earlier unsuccessful result', 
   const { view, persisted } = renderTimed({ actualSec: 30, success: false, logged: true }, 45)
 
   act(() => view.result.current.handleStart())
-  now += 20_000
+  setDocumentHidden(true)
+  now += 18_000
+  setDocumentHidden(false)
+  now += 2_000
   flushFrames()
   expect(view.result.current.result).toEqual({ actualSec: 30, success: false })
 
-  view.result.current.visibilityTrackerRef.current.hiddenDurationMs = 18_000
   now += 25_000
   flushFrames()
 
@@ -280,4 +289,31 @@ test('cancelling a first countdown does not log or persist a run', () => {
   act(() => view.result.current.handleCancel())
   expect(view.result.current.logged).toBe(false)
   expect(persisted).toEqual([])
+})
+
+test('returning to a visible page syncs the elapsed time without waiting for a frame', () => {
+  const { view } = renderTimed({ actualSec: 0, success: false, logged: false })
+
+  act(() => view.result.current.handleStart())
+  setDocumentHidden(true)
+  now += 15_000
+  expect(view.result.current.elapsedMs).toBe(0)
+  setDocumentHidden(false)
+
+  expect(view.result.current.elapsedMs).toBe(15_000)
+})
+
+test('time hidden while paused is not counted as inactive', () => {
+  const { view } = renderTimed({ actualSec: 0, success: false, logged: false })
+
+  act(() => view.result.current.handleStart())
+  now += 10_000
+  act(() => view.result.current.handlePause())
+  setDocumentHidden(true)
+  now += 30_000
+  setDocumentHidden(false)
+  act(() => view.result.current.handleCancel())
+
+  expect(view.result.current.result.actualSec).toBe(10)
+  expect(view.result.current.getRecord(now).inactive_time_ratio).toBe(0)
 })

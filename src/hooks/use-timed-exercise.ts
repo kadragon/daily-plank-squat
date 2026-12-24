@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createVisibilityTracker, getInactiveTimeRatio, type VisibilityTracker } from './use-visibility'
+import { createVisibilityTracker, getInactiveTimeRatio, onVisibilityChange, type VisibilityTracker } from './use-visibility'
 import { createPlankTimer, type PlankTimer as DomainPlankTimer } from '../models/plank-timer'
 import type { ExerciseRecord, PlankState } from '../types'
 import { nowMs } from '../utils/now-ms'
@@ -17,9 +17,7 @@ interface UseTimedExerciseOptions {
   initialInactiveTimeRatio: number
   targetSec: number
   countdownSec: number
-  otherTimerRunning: boolean
   onProgressSeconds: (elapsedSec: number) => void
-  onCompleted?: () => void
   requestPersist: () => void
 }
 
@@ -31,9 +29,6 @@ export interface UseTimedExerciseReturn {
   logged: boolean
   getRecord: (now: number) => Required<ExerciseRecord>
   earlierResultKept: boolean
-  timerRef: React.RefObject<DomainPlankTimer | null>
-  visibilityTrackerRef: React.RefObject<VisibilityTracker>
-  syncState: (now?: number) => void
   handleStart: () => void
   handlePause: () => void
   handleResume: () => void
@@ -59,9 +54,7 @@ export function useTimedExercise({
   initialInactiveTimeRatio,
   targetSec,
   countdownSec,
-  otherTimerRunning,
   onProgressSeconds,
-  onCompleted,
   requestPersist,
 }: UseTimedExerciseOptions): UseTimedExerciseReturn {
   const timerRef = useRef<DomainPlankTimer | null>(null)
@@ -95,7 +88,6 @@ export function useTimedExercise({
   }, [])
 
   const handleStart = useCallback(() => {
-    if (otherTimerRunning) return
     previousResultRef.current = logged ? result : null
     setEarlierResultKept(false)
     visibilityTrackerRef.current = createVisibilityTracker()
@@ -110,7 +102,7 @@ export function useTimedExercise({
       timerRef.current?.start(nowMs())
     }
     syncState()
-  }, [otherTimerRunning, logged, result, countdownSec, syncState])
+  }, [logged, result, countdownSec, syncState])
 
   const logRun = useCallback((next: TimedWorkoutResult, elapsedMs: number) => {
     const stored = previousResultRef.current
@@ -151,6 +143,23 @@ export function useTimedExercise({
     }
     syncState()
   }, [logRun, requestPersist, syncState])
+
+  // Hidden time counts against the run in progress; returning to the page refreshes the display at once.
+  useEffect(() => {
+    const onChange = () => {
+      const now = nowMs()
+      onVisibilityChange({
+        tracker: visibilityTrackerRef.current,
+        isHidden: document.hidden,
+        timerState: state,
+        now,
+      })
+      if (!document.hidden) syncState(now)
+    }
+
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
+  }, [state, syncState])
 
   // Animation frame loop for countdown
   useEffect(() => {
@@ -195,7 +204,6 @@ export function useTimedExercise({
             { actualSec: completeResult.actual_sec, success: completeResult.success },
             timerRef.current?.getCurrentElapsed(now) ?? currentElapsed,
           )
-          onCompleted?.()
           requestPersist()
         }
         syncState(now)
@@ -207,7 +215,7 @@ export function useTimedExercise({
 
     frameId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frameId)
-  }, [state, targetSec, onProgressSeconds, onCompleted, logRun, requestPersist, syncState])
+  }, [state, targetSec, onProgressSeconds, logRun, requestPersist, syncState])
 
   // A logged result is judged against the current target, which may have changed since it was logged.
   const judgedResult = useMemo(
@@ -234,9 +242,6 @@ export function useTimedExercise({
     logged,
     getRecord,
     earlierResultKept,
-    timerRef,
-    visibilityTrackerRef,
-    syncState,
     handleStart,
     handlePause,
     handleResume,
