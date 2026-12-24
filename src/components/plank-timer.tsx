@@ -79,16 +79,18 @@ export default function PlankTimer({
     : 0
   const remainingMs = Math.max(0, targetSec * 1000 - elapsedMs)
   const showRecommendation = state === 'COMPLETED' || state === 'CANCELLED'
+  const startButtonRef = useRef<HTMLButtonElement>(null)
   const nextButtonRef = useRef<HTMLButtonElement>(null)
   const previousStateRef = useRef(state)
 
-  // Ending a session unmounts the focused control; hand focus to 다음 운동 instead of <body>.
+  // Ending a session or its countdown unmounts the focused control; hand focus to 다음 운동 or 시작 instead of <body>.
   useEffect(() => {
     const previous = previousStateRef.current
     previousStateRef.current = state
-    if (!showRecommendation || previous === state) return
+    if (previous === state) return
     if (document.activeElement && document.activeElement !== document.body) return
-    nextButtonRef.current?.focus()
+    if (showRecommendation) nextButtonRef.current?.focus()
+    else if (state === 'IDLE') startButtonRef.current?.focus()
   }, [state, showRecommendation])
 
   function renderHoldCancel() {
@@ -123,7 +125,7 @@ export default function PlankTimer({
       case 'IDLE':
         return (
           <div key={state} className="timer-controls">
-            <button type="button" className="btn timer-primary timer-primary--go" onClick={onStart} disabled={startDisabled}>
+            <button ref={startButtonRef} type="button" className="btn timer-primary timer-primary--go" onClick={onStart} disabled={startDisabled}>
               <PlayIcon />
               <span className="timer-primary__label">{TIMER_COPY.start}</span>
             </button>

@@ -68,12 +68,14 @@ describe('PlankTimer integration', () => {
     expect(pt.state()).toBe('RUNNING')
   })
 
-  test('Cancel during COUNTDOWN transitions to CANCELLED with 0 elapsed', () => {
+  test('Cancel during COUNTDOWN returns to a startable IDLE with 0 elapsed', () => {
     const pt = createPlankTimer()
     pt.startCountdown(0)
     const record = pt.cancel(500)
-    expect(pt.state()).toBe('CANCELLED')
+    expect(pt.state()).toBe('IDLE')
     expect(record.success).toBe(false)
     expect(record.actual_sec).toBe(0)
+    pt.startCountdown(600)
+    expect(pt.state()).toBe('COUNTDOWN')
   })
 })

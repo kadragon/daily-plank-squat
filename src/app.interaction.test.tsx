@@ -817,6 +817,16 @@ test('다음 운동 after a cancelled plank returns to 오늘 운동 when every 
   expect(view.queryByRole('heading', { name: '플랭크 타이머' })).toBeNull()
 })
 
+test.each(['plank', 'deadhang'] as const)('Cancelling a first %s countdown leaves it startable with nothing saved', (exercise) => {
+  const view = render(<App initialView={exercise} />)
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  fireEvent.click(view.getByRole('button', { name: '취소' }))
+  expect(readStoredRecords()).toEqual([])
+
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  expect(view.container.querySelector('.plank-timer--countdown')).toBeTruthy()
+})
+
 test('Stored suspicious warning survives cancelling a first timed countdown', () => {
   happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 10 }))
   seedTodayRecord({
