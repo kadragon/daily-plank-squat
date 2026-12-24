@@ -117,7 +117,7 @@ function asDumbbellRecord(value: unknown): DumbbellRecord | null {
   return null
 }
 
-function asDailyRecord(value: unknown, allowMissingTarget: boolean): DailyRecord | null {
+export function asDailyRecord(value: unknown, allowMissingTarget: boolean): DailyRecord | null {
   if (!isRecord(value)) return null
 
   const plank = asExerciseRecord(value.plank, allowMissingTarget)
@@ -175,7 +175,8 @@ function parseEntries(raw: string): unknown[] | null {
   }
 }
 
-function readStoredEntries(): unknown[] {
+/** Every stored entry as it is, including the ones no reader can turn into a record. */
+export function readStoredEntries(): unknown[] {
   if (!hasLocalStorage()) return []
 
   const raw = localStorage.getItem(STORAGE_KEY)
@@ -194,7 +195,7 @@ function keepUnreadableCopy(raw: string): void {
 }
 
 /** The stored entries, for a caller about to write them back. Throws when an unreadable value cannot be copied first. */
-function readEntriesForUpdate(): unknown[] {
+export function readEntriesForUpdate(): unknown[] {
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return []
 
@@ -210,17 +211,26 @@ function readAll(allowMissingTarget = false): DailyRecord[] {
     .filter((record): record is DailyRecord => record !== null)
 }
 
-export function saveRecord(record: DailyRecord): void {
-  if (!hasLocalStorage()) return
+export function entryDate(entry: unknown): string | null {
+  return isRecord(entry) && typeof entry.date === 'string' ? entry.date : null
+}
 
-  // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
-  const entries = readEntriesForUpdate()
-  const existingIndex = entries.findIndex((entry) => isRecord(entry) && entry.date === record.date)
+/** Puts the record in place of the entry for its date, or at the end. */
+export function putRecord(entries: unknown[], record: DailyRecord): void {
+  const existingIndex = entries.findIndex((entry) => entryDate(entry) === record.date)
   if (existingIndex >= 0) {
     entries[existingIndex] = record
   } else {
     entries.push(record)
   }
+}
+
+export function saveRecord(record: DailyRecord): void {
+  if (!hasLocalStorage()) return
+
+  // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
+  const entries = readEntriesForUpdate()
+  putRecord(entries, record)
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
 }
 

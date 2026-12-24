@@ -192,8 +192,8 @@ export const BACKUP_COPY = {
   restoreFromFile: '파일에서 복원',
   fileAriaLabel: '백업 파일',
   exported: (count: number) => `기록 ${count}개를 내보냈습니다.`,
-  exportedWithSkipped: (count: number, skippedDates: readonly string[]) =>
-    `기록 ${count}개를 내보냈습니다. 잘못된 기록은 건너뛰었습니다: ${skippedDates.join(', ')}.`,
+  exportedWithSkipped: (count: number, skippedDates: readonly (string | null)[]) =>
+    `기록 ${count}개를 내보냈습니다. 잘못된 기록은 건너뛰었습니다: ${skippedDates.map((date) => date ?? '날짜 미확인').join(', ')}.`,
   reading: '파일을 읽는 중…',
   readFailed: '파일을 읽지 못했습니다 — 변경된 내용이 없습니다.',
   invalid: (error: string) => `잘못된 백업 파일입니다 — 변경된 내용이 없습니다. (${error})`,
@@ -203,6 +203,7 @@ export const BACKUP_COPY = {
     `${date} 백업: 새 기록 ${newCount}일, 동일 ${identicalCount}일, 충돌 ${conflictCount}일.`,
   currentChoice: (detail: string) => `현재 기록 유지 — ${detail}`,
   backupChoice: (detail: string) => `백업 기록 사용 — ${detail}`,
+  unreadableRecord: '읽을 수 없는 기록',
   includeSettings: '설정도 복원',
   apply: '복원 적용',
   cancel: '취소',
