@@ -3,6 +3,8 @@ import { getTodayDateKey } from '../utils/date-key'
 
 export const DAILY_RECORDS_STORAGE_KEY = 'daily-records'
 const STORAGE_KEY = DAILY_RECORDS_STORAGE_KEY
+// Later copies get a numbered suffix, so an earlier one is never replaced.
+export const UNREADABLE_RECORDS_KEY = 'daily-records-unreadable'
 
 const NEUTRAL_PUSHUP: PushupRecord = { target_reps: 15, actual_reps: 15, success: true }
 const NEUTRAL_DEADHANG: ExerciseRecord = { target_sec: 30, actual_sec: 30, success: true }
@@ -163,19 +165,43 @@ function asDailyRecord(value: unknown, allowMissingTarget: boolean): DailyRecord
   }
 }
 
+// null when the stored value is not a readable list.
+function parseEntries(raw: string): unknown[] | null {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 function readStoredEntries(): unknown[] {
   if (!hasLocalStorage()) return []
 
   const raw = localStorage.getItem(STORAGE_KEY)
+  return raw ? parseEntries(raw) ?? [] : []
+}
+
+function keepUnreadableCopy(raw: string): void {
+  let key = UNREADABLE_RECORDS_KEY
+  for (let n = 2; ; n++) {
+    const copy = localStorage.getItem(key)
+    if (copy === raw) return
+    if (copy === null) break
+    key = `${UNREADABLE_RECORDS_KEY}-${n}`
+  }
+  localStorage.setItem(key, raw)
+}
+
+/** The stored entries, for a caller about to write them back. Throws when an unreadable value cannot be copied first. */
+function readEntriesForUpdate(): unknown[] {
+  const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return []
 
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return []
-  }
-  return Array.isArray(parsed) ? parsed : []
+  const entries = parseEntries(raw)
+  if (entries) return entries
+  keepUnreadableCopy(raw)
+  return []
 }
 
 function readAll(allowMissingTarget = false): DailyRecord[] {
@@ -188,7 +214,7 @@ export function saveRecord(record: DailyRecord): void {
   if (!hasLocalStorage()) return
 
   // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
-  const entries = readStoredEntries()
+  const entries = readEntriesForUpdate()
   const existingIndex = entries.findIndex((entry) => isRecord(entry) && entry.date === record.date)
   if (existingIndex >= 0) {
     entries[existingIndex] = record

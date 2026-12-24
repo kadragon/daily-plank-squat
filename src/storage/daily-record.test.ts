@@ -346,3 +346,36 @@ test('saveRecord keeps every other stored entry as it was, including ones the st
 
   expect(JSON.parse(localStorage.getItem('daily-records') ?? '')).toEqual([missingTarget, unreadable, null, readable, updated])
 })
+
+test.each(['{bad-json', '{"date":"2026-02-17"}'])('saveRecord keeps a copy of an unreadable stored value (%s)', (unreadable) => {
+  localStorage.setItem(STORAGE_KEY, unreadable)
+
+  saveRecord(sampleRecord('2026-02-18'))
+
+  expect(localStorage.getItem('daily-records-unreadable')).toBe(unreadable)
+  expect(loadAllRecords()).toEqual([sampleRecord('2026-02-18')])
+})
+
+test('a second unreadable value does not replace the first copy, and the same value is copied once', () => {
+  for (const unreadable of ['{first', '{second', '{second']) {
+    localStorage.setItem(STORAGE_KEY, unreadable)
+    saveRecord(sampleRecord('2026-02-18'))
+  }
+
+  expect(localStorage.getItem('daily-records-unreadable')).toBe('{first')
+  expect(localStorage.getItem('daily-records-unreadable-2')).toBe('{second')
+  expect(localStorage.length).toBe(3)
+})
+
+test('saveRecord fails and leaves an unreadable value in place when it cannot be copied', () => {
+  localStorage.setItem(STORAGE_KEY, '{bad-json')
+  const storage = localStorage
+  const realSetItem = storage.setItem.bind(storage)
+  storage.setItem = (key: string, value: string) => {
+    if (key !== STORAGE_KEY) throw new Error('QuotaExceededError')
+    realSetItem(key, value)
+  }
+
+  expect(() => saveRecord(sampleRecord('2026-02-18'))).toThrow()
+  expect(localStorage.getItem(STORAGE_KEY)).toBe('{bad-json')
+})
