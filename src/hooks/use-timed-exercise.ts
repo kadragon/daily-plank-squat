@@ -154,7 +154,8 @@ export function useTimedExercise({
         timerState: state,
         now,
       })
-      if (!document.hidden) syncState(now)
+      // A restored result has no live timer behind it: the idle timer must not overwrite it.
+      if (!document.hidden && timerRef.current?.state() !== 'IDLE') syncState(now)
     }
 
     document.addEventListener('visibilitychange', onChange)

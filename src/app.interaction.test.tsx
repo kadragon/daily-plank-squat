@@ -900,3 +900,26 @@ test.each([
     Reflect.deleteProperty(document, 'hidden')
   }
 })
+
+test.each([
+  ['plank', 'completed', { actual_sec: 63, success: true, cancelled: false }],
+  ['plank', 'cancelled', { actual_sec: 25, success: false, cancelled: true }],
+  ['deadhang', 'completed', { actual_sec: 63, success: true, cancelled: false }],
+  ['deadhang', 'cancelled', { actual_sec: 25, success: false, cancelled: true }],
+] as const)('Returning to the page keeps a restored %s %s result on screen', (exercise, state, run) => {
+  seedTodayRecord({ [exercise]: { target_sec: 60, ...run } })
+  const view = render(<App initialView={exercise} />)
+  const timer = view.container.querySelector('.plank-timer')
+  const restoredText = timer?.textContent
+  expect(timer?.classList.contains(`plank-timer--${state}`)).toBe(true)
+
+  try {
+    setDocumentHidden(true)
+    setDocumentHidden(false)
+
+    expect(timer?.classList.contains(`plank-timer--${state}`)).toBe(true)
+    expect(timer?.textContent).toBe(restoredText)
+  } finally {
+    Reflect.deleteProperty(document, 'hidden')
+  }
+})
