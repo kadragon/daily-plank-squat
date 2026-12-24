@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createVisibilityTracker, getInactiveTimeRatio, onVisibilityChange, type VisibilityTracker } from './use-visibility'
+import type { GoalAlerts } from '../models/goal-alerts'
 import { createPlankTimer, type PlankTimer as DomainPlankTimer } from '../models/plank-timer'
 import { resolveTimedExerciseState } from '../state/initial-state'
+import type { ExerciseId } from '../storage/settings'
 import type { ExerciseRecord, PlankState } from '../types'
 import { nowMs } from '../utils/now-ms'
 
@@ -11,6 +13,7 @@ interface TimedWorkoutResult {
 }
 
 interface UseTimedExerciseOptions {
+  exercise: ExerciseId
   initialState: PlankState
   initialActualSec: number
   initialSuccess: boolean
@@ -18,7 +21,7 @@ interface UseTimedExerciseOptions {
   initialInactiveTimeRatio: number
   targetSec: number
   countdownSec: number
-  onProgressSeconds: (elapsedSec: number) => void
+  goalAlerts: GoalAlerts
   requestPersist: () => void
 }
 
@@ -54,6 +57,7 @@ function isBetterResult(next: TimedWorkoutResult, previous: TimedWorkoutResult):
 }
 
 export function useTimedExercise({
+  exercise,
   initialState,
   initialActualSec,
   initialSuccess,
@@ -61,7 +65,7 @@ export function useTimedExercise({
   initialInactiveTimeRatio,
   targetSec,
   countdownSec,
-  onProgressSeconds,
+  goalAlerts,
   requestPersist,
 }: UseTimedExerciseOptions): UseTimedExerciseReturn {
   const timerRef = useRef<DomainPlankTimer | null>(null)
@@ -222,7 +226,7 @@ export function useTimedExercise({
       const now = nowMs()
       const currentElapsed = timerRef.current?.getCurrentElapsed(now) ?? 0
       setElapsedMs(currentElapsed)
-      onProgressSeconds(Math.floor(currentElapsed / 1000))
+      goalAlerts.onProgress(exercise, Math.floor(currentElapsed / 1000), targetSec)
 
       if (currentElapsed >= targetSec * 1000) {
         const completeResult = timerRef.current?.complete(now)
@@ -242,7 +246,7 @@ export function useTimedExercise({
 
     frameId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frameId)
-  }, [state, targetSec, onProgressSeconds, logRun, requestPersist, syncState])
+  }, [exercise, state, targetSec, goalAlerts, logRun, requestPersist, syncState])
 
   // A logged result is judged against the current target, which may have changed since it was logged.
   const judgedResult = useMemo(

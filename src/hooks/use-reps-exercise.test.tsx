@@ -24,11 +24,12 @@ afterEach(() => {
 function renderReps(initialCount: number) {
   const completions: number[] = []
   const view = renderHook(() => useRepsExercise({
+    exercise: 'squat',
     initialCount,
     initialTarget: 20,
     initialSuccess: false,
     initialCompleted: false,
-    goalAlerts: { onProgress: () => {} },
+    goalAlerts: { onProgress: () => {}, reset: () => {} },
     persistReason: 'squat-complete',
     requestPersist: () => {},
     onComplete: (finalCount) => { completions.push(finalCount) },

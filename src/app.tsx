@@ -91,7 +91,7 @@ function toRepsResult({ count, target, success, completed }: RepsResult): RepsRe
 
 export default function App({ initialView = 'today', initialPlankState, initialWakeLockNotice }: AppProps) {
   const [initial] = useState(() => createInitialAppState(initialPlankState))
-  const goalAlertsRef = useRef(createGoalAlerts(() => playGoalFeedback()))
+  const [goalAlerts] = useState(() => createGoalAlerts(playGoalFeedback))
   const lastSavedSnapshotRef = useRef('')
 
   const [ledger, setLedger] = useState(() => createDayLedger(initial))
@@ -157,17 +157,9 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     }
   }, [requestPersist])
 
-  // Timed exercise goal alert callbacks
-  const onPlankProgressSeconds = useCallback((elapsedSec: number) => {
-    goalAlertsRef.current.onPlankProgress(elapsedSec, plankTargetSec)
-  }, [plankTargetSec])
-
-  const onDeadhangProgressSeconds = useCallback((elapsedSec: number) => {
-    goalAlertsRef.current.onDeadhangProgress(elapsedSec, deadhangTargetSec)
-  }, [deadhangTargetSec])
-
   // Timed exercise hooks
   const plank = useTimedExercise({
+    exercise: 'plank',
     initialState: initial.plankState,
     initialActualSec: initial.plankActualSec,
     initialSuccess: initial.plankSuccess,
@@ -175,11 +167,12 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialInactiveTimeRatio: initial.plankInactiveTimeRatio,
     targetSec: plankTargetSec,
     countdownSec: appSettings.countdownSec,
-    onProgressSeconds: onPlankProgressSeconds,
+    goalAlerts,
     requestPersist: persistExercise.plank,
   })
 
   const deadhang = useTimedExercise({
+    exercise: 'deadhang',
     initialState: initial.deadhangState,
     initialActualSec: initial.deadhangActualSec,
     initialSuccess: initial.deadhangSuccess,
@@ -187,7 +180,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialInactiveTimeRatio: initial.deadhangInactiveTimeRatio,
     targetSec: deadhangTargetSec,
     countdownSec: appSettings.countdownSec,
-    onProgressSeconds: onDeadhangProgressSeconds,
+    goalAlerts,
     requestPersist: persistExercise.deadhang,
   })
 
@@ -221,17 +214,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     deadhang.handleResume()
   }, [plankActive, deadhang.handleResume])
 
-  // Reps exercise goal alert callbacks
-  const squatGoalAlerts = useMemo(() => ({
-    onProgress: (count: number, target: number) => goalAlertsRef.current.onSquatProgress(count, target),
-  }), [])
-  const pushupGoalAlerts = useMemo(() => ({
-    onProgress: (count: number, target: number) => goalAlertsRef.current.onPushupProgress(count, target),
-  }), [])
-  const dumbbellGoalAlerts = useMemo(() => ({
-    onProgress: (count: number, target: number) => goalAlertsRef.current.onDumbbellProgress(count, target),
-  }), [])
-
   const showSaveFeedback = useCallback((target: CompleteSaveFeedbackTarget) => {
     clearCompleteSaveFeedbackTimer()
     setCompleteSaveFeedback({ target, text: SAVE_FEEDBACK.saving, tone: 'info' })
@@ -251,33 +233,36 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   // Reps exercise hooks
   const squat = useRepsExercise({
+    exercise: 'squat',
     initialCount: initial.squatActualReps,
     initialTarget: initial.squatTargetReps,
     initialSuccess: initial.squatSuccess,
     initialCompleted: initial.squatCompleted,
-    goalAlerts: squatGoalAlerts,
+    goalAlerts,
     persistReason: 'squat-complete',
     requestPersist: persistExercise.squat,
     onComplete: onSquatComplete,
   })
 
   const pushup = useRepsExercise({
+    exercise: 'pushup',
     initialCount: initial.pushupActualReps,
     initialTarget: initial.pushupTargetReps,
     initialSuccess: initial.pushupSuccess,
     initialCompleted: initial.pushupCompleted,
-    goalAlerts: pushupGoalAlerts,
+    goalAlerts,
     persistReason: 'pushup-complete',
     requestPersist: persistExercise.pushup,
     onComplete: onPushupComplete,
   })
 
   const dumbbellExercise = useRepsExercise({
+    exercise: 'dumbbell',
     initialCount: initial.dumbbellActualReps,
     initialTarget: initial.dumbbellTargetReps,
     initialSuccess: initial.dumbbellSuccess,
     initialCompleted: initial.dumbbellCompleted,
-    goalAlerts: dumbbellGoalAlerts,
+    goalAlerts,
     persistReason: 'dumbbell-complete',
     requestPersist: persistExercise.dumbbell,
     onComplete: onDumbbellComplete,
@@ -365,7 +350,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     setHealthExportHint('')
     const slots = next.slots[next.today]
     for (const id of restart) {
-      goalAlertsRef.current.reset(id)
+      goalAlerts.reset(id)
       switch (id) {
         case 'plank': plank.restart(slots.plank); setPlankTargetSec(slots.plank.target_sec); break
         case 'squat': squat.restart(slots.squat); break
