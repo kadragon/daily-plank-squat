@@ -8,11 +8,6 @@ export interface TimerSegment {
   end: number | null
 }
 
-export interface TimerState {
-  segments: TimerSegment[]
-  state: PlankState
-}
-
 // Fatigue Model
 export interface ExerciseRecord {
   target_sec: number
@@ -84,13 +79,6 @@ export interface FatigueParams {
   age: number
   weight_kg: number
   gender: Gender
-}
-
-export interface FatigueHistory {
-  plank: ExerciseRecord[]
-  squat: SquatRecord[]
-  pushup: PushupRecord[]
-  deadhang: ExerciseRecord[]
 }
 
 export interface BaseTargets {

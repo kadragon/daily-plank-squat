@@ -31,7 +31,3 @@ export async function syncWakeLock(
 
   return sentinel
 }
-
-export function useWakeLock() {
-  return {}
-}
