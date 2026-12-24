@@ -527,6 +527,18 @@ test('A settings field left blank keeps the value from before the edit', () => {
   expect(countdown.value).toBe('5')
 })
 
+test('A settings target typed with a letter in it is not read as an exponent', () => {
+  const view = render(<App initialView="settings" />)
+  const input = view.container.querySelector<HTMLInputElement>('#settings-target-squat')
+  if (!input) throw new Error('squat settings target input not found')
+
+  typeKeys(input, ['Backspace', 'Backspace', '2', 'e', '3'])
+  fireEvent.blur(input)
+
+  expect(input.value).toBe('2')
+  expect(readStoredRecords()[0]?.squat.target_reps).toBe(2)
+})
+
 test('An out-of-range countdown in settings returns to the saved value on blur', () => {
   const view = render(<App initialView="settings" />)
   const input = view.container.querySelector<HTMLInputElement>('#settings-countdown-sec')

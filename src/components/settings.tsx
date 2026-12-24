@@ -43,7 +43,8 @@ function NumberField({ id, value, min, max = Infinity, disabled, onSave }: Numbe
       return
     }
     const next = Number(text)
-    if (text.trim() !== '' && Number.isInteger(next) && next >= min && next <= max) onSave(next)
+    // Digits only: Number() would read 2e3 as 2000 and a blank as 0.
+    if (/^\d+$/.test(text.trim()) && next >= min && next <= max) onSave(next)
   }
 
   return (
