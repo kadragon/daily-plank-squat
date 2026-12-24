@@ -1,12 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
-import {
-  complete as completeSquatCounter,
-  createSquatCounter,
-  sanitizeDoneReps,
-  type SquatCounter as DomainSquatCounter,
-} from '../models/squat-counter'
-import { computeSquatSuccess } from '../state/initial-state'
 import type { GoalAlerts } from '../models/goal-alerts'
+import { isRepsTargetMet, sanitizeDoneReps } from '../models/reps-counter'
 import type { PersistReason, RepsResult } from '../state/build-daily-record'
 import type { ExerciseId } from '../storage/settings'
 
@@ -30,7 +24,6 @@ export interface UseRepsExerciseReturn {
   target: number
   success: boolean
   completed: boolean
-  counterRef: React.RefObject<DomainSquatCounter | null>
   setTarget: (value: number) => void
   handleDoneRepsChange: (rawValue: string) => void
   handleComplete: () => void
@@ -52,11 +45,8 @@ export function useRepsExercise({
   requestPersist,
   onComplete,
 }: UseRepsExerciseOptions): UseRepsExerciseReturn {
-  const counterRef = useRef<DomainSquatCounter | null>(null)
-  if (counterRef.current === null) {
-    counterRef.current = createSquatCounter()
-    counterRef.current.count = initialCount
-  }
+  // Ahead of `count` within one tap, before the change is rendered.
+  const countRef = useRef(initialCount)
 
   // Wall-clock time, because performance.now() may stand still while the device sleeps.
   const lastActivityAtRef = useRef<number | null>(null)
@@ -79,45 +69,35 @@ export function useRepsExercise({
 
   const handleDoneRepsChange = useCallback((rawValue: string) => {
     const nextCount = sanitizeDoneReps(Number(rawValue))
-    if (!counterRef.current) {
-      console.error('[useRepsExercise] counterRef is null in handleDoneRepsChange — this should never happen')
-    } else {
-      counterRef.current.count = nextCount
-    }
+    countRef.current = nextCount
     lastActivityAtRef.current = Date.now()
     setCount(nextCount)
-    setSuccess(computeSquatSuccess(nextCount, target))
+    setSuccess(isRepsTargetMet(nextCount, target))
     goalAlerts.onProgress(exercise, nextCount, target)
     requestPersist()
   }, [exercise, target, goalAlerts, requestPersist])
 
   const updateTarget = useCallback((value: number) => {
     setTarget(value)
-    setSuccess(computeSquatSuccess(count, value))
+    setSuccess(isRepsTargetMet(count, value))
     goalAlerts.onProgress(exercise, count, value)
   }, [exercise, count, goalAlerts])
 
   const handleComplete = useCallback(() => {
-    if (!counterRef.current) {
-      console.error('[useRepsExercise] counterRef is null in handleComplete — this should never happen')
-      return
-    }
     // Read the ref, not `count`: a direct-entry draft committed in the same tap is not rendered yet.
-    if (counterRef.current.count === 0) {
-      counterRef.current.count = target
-    }
-    const finalCount = completeSquatCounter(counterRef.current)
+    if (countRef.current === 0) countRef.current = target
+    const finalCount = countRef.current
     lastActivityAtRef.current = null
     setCount(finalCount)
     goalAlerts.onProgress(exercise, finalCount, target)
-    setSuccess(computeSquatSuccess(finalCount, target))
+    setSuccess(isRepsTargetMet(finalCount, target))
     setCompleted(true)
     onComplete(finalCount, target)
     requestPersist(persistReason)
   }, [exercise, target, goalAlerts, persistReason, requestPersist, onComplete])
 
   const restart = useCallback((from: RepsResult) => {
-    if (counterRef.current) counterRef.current.count = from.count
+    countRef.current = from.count
     lastActivityAtRef.current = null
     editingAtRef.current = null
     setCount(from.count)
@@ -131,7 +111,6 @@ export function useRepsExercise({
     target,
     success,
     completed,
-    counterRef,
     setTarget: updateTarget,
     handleDoneRepsChange,
     handleComplete,

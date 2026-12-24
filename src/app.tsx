@@ -40,10 +40,7 @@ import {
   getRecommendationReasonText,
 } from './locales/ko'
 import { ALL_EXERCISES, loadSettings, saveSettings, type AppSettings, type ExerciseId } from './storage/settings'
-import {
-  createInitialAppState,
-  computeSquatSuccess,
-} from './state/initial-state'
+import { createInitialAppState } from './state/initial-state'
 import {
   summarizeDay,
   getCompleteSaveFeedbackTarget,
@@ -64,8 +61,6 @@ import {
 import type { DailyRecord, PlankState } from './types'
 import { getTodayDateKey } from './utils/date-key'
 import { nowMs } from './utils/now-ms'
-
-export { computeSquatSuccess }
 
 interface AppProps {
   initialView?: AppView

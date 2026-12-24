@@ -33,10 +33,6 @@ export interface InitialAppState {
   dumbbellCompleted: boolean
 }
 
-export function computeSquatSuccess(actualReps: number, targetReps: number): boolean {
-  return actualReps >= targetReps
-}
-
 function isPlankLogged(record: DailyRecord | null): boolean {
   if (!record) return false
   return record.plank.success || record.plank.actual_sec > 0

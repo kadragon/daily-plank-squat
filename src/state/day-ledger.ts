@@ -1,3 +1,4 @@
+import { isRepsTargetMet } from '../models/reps-counter'
 import { ALL_EXERCISES, type ExerciseId } from '../storage/settings'
 import type { DailyRecord, ExerciseRecord } from '../types'
 import { buildDailyRecord, type DaySlots, type RepsResult } from './build-daily-record'
@@ -158,5 +159,5 @@ export function setTodayTarget(ledger: DayLedger, id: ExerciseId, target: number
 }
 
 function withRepsTarget(slot: RepsResult, target: number): RepsResult {
-  return { ...slot, target, success: slot.count >= target }
+  return { ...slot, target, success: isRepsTargetMet(slot.count, target) }
 }
