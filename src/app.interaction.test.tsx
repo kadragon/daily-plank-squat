@@ -429,6 +429,34 @@ test('Changing pushup target reps in settings immediately saves today record', a
   })
 })
 
+test.each(['plank', 'squat', 'pushup', 'deadhang', 'dumbbell'] as const)('A decimal %s target in settings is not applied, a whole number is', (exercise) => {
+  const view = render(<App initialView="settings" />)
+  const targetInput = view.container.querySelector(`#settings-target-${exercise}`)
+  if (!targetInput) throw new Error(`${exercise} settings target input not found`)
+  const savedTarget = () => {
+    const record = readStoredRecords()[0]?.[exercise]
+    if (!record) return undefined
+    return 'target_sec' in record ? record.target_sec : record.target_reps
+  }
+
+  setNumberInputValue(targetInput, '24')
+  expect(savedTarget()).toBe(24)
+  setNumberInputValue(targetInput, '1.5')
+  expect(savedTarget()).toBe(24)
+})
+
+test('A decimal countdown in settings is not applied, a whole number is', () => {
+  const view = render(<App initialView="settings" />)
+  const countdownInput = view.container.querySelector('#settings-countdown-sec')
+  if (!countdownInput) throw new Error('countdown settings input not found')
+  const savedCountdown = () => JSON.parse(happyWindow.localStorage.getItem('app-settings') ?? '{}').countdownSec
+
+  setNumberInputValue(countdownInput, '3')
+  expect(savedCountdown()).toBe(3)
+  setNumberInputValue(countdownInput, '2.5')
+  expect(savedCountdown()).toBe(3)
+})
+
 test('Lowering a reps target in settings below the done count marks the exercise successful', async () => {
   seedTodayRecord({ squat: { target_reps: 20, actual_reps: 15, success: false } })
   const view = render(<App initialView="settings" />)

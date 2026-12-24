@@ -68,7 +68,7 @@ export default function Settings({
                   disabled={!enabled}
                   onInput={(e) => {
                     const val = Number((e.currentTarget as HTMLInputElement).value)
-                    if (val >= 1) onChangeTarget(exercise.id, val)
+                    if (Number.isInteger(val) && val >= 1) onChangeTarget(exercise.id, val)
                   }}
                 />
                 <span className="settings__target-unit">{exercise.unit}</span>
@@ -94,7 +94,7 @@ export default function Settings({
               const raw = (e.currentTarget as HTMLInputElement).value
               if (raw === '') return
               const val = Number(raw)
-              if (Number.isFinite(val) && val >= 0 && val <= 10) onChangeCountdownSec?.(val)
+              if (Number.isInteger(val) && val >= 0 && val <= 10) onChangeCountdownSec?.(val)
             }}
           />
           <span className="settings__target-unit">{SECONDS_UNIT}</span>
