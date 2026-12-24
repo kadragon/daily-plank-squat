@@ -179,21 +179,24 @@ function comparisonRatio(ratio: number): number {
   return Number(ratio.toFixed(12))
 }
 
+/** A timed exercise as restore compares it: fields an older record lacks get the values the app would write. */
+export function comparableTimedExercise(record: DailyRecord, key: 'plank' | 'deadhang'): Required<ExerciseRecord> {
+  const exercise = record[key]
+  const logged = exercise.success || exercise.actual_sec > 0
+  return {
+    target_sec: exercise.target_sec,
+    actual_sec: exercise.actual_sec,
+    success: exercise.success,
+    inactive_time_ratio: comparisonRatio(exercise.inactive_time_ratio ?? (logged ? record.inactive_time_ratio : 0)),
+    cancelled: exercise.cancelled ?? (logged && !exercise.success),
+  }
+}
+
 function canonicalRecord(record: DailyRecord): string {
   try {
     const normalized = readDailyRecord(record, 'record')
     // Match restored write defaults without changing imported or stored records.
-    for (const key of ['plank', 'deadhang'] as const) {
-      const exercise = normalized[key]
-      const logged = exercise.success || exercise.actual_sec > 0
-      normalized[key] = {
-        target_sec: exercise.target_sec,
-        actual_sec: exercise.actual_sec,
-        success: exercise.success,
-        inactive_time_ratio: comparisonRatio(exercise.inactive_time_ratio ?? (logged ? normalized.inactive_time_ratio : 0)),
-        cancelled: exercise.cancelled ?? (logged && !exercise.success),
-      }
-    }
+    for (const key of ['plank', 'deadhang'] as const) normalized[key] = comparableTimedExercise(normalized, key)
     normalized.inactive_time_ratio = comparisonRatio(normalized.inactive_time_ratio)
     return JSON.stringify(normalized)
   } catch {
