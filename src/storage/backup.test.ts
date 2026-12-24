@@ -349,3 +349,15 @@ test('restore ignores ratio roundoff from a restored visibility tracker', () => 
     expect(previewRestore(backup).identicalDates).toEqual([legacy.date])
   }
 })
+
+test('a backup holding a 0-second timed success matches the corrected stored record', () => {
+  const record = sampleRecord('2026-09-01')
+  record.plank = { target_sec: 60, actual_sec: 0, success: true, cancelled: false }
+  record.deadhang = { target_sec: 30, actual_sec: 0, success: true, cancelled: false }
+  saveRecord(record)
+
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [record] }))
+  expect(backup.records[0]?.plank.success).toBe(false)
+  expect(backup.records[0]?.deadhang.success).toBe(false)
+  expect(previewRestore(backup).identicalDates).toEqual([record.date])
+})

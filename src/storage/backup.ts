@@ -67,10 +67,12 @@ function readObject(value: unknown, path: string): Record<string, unknown> {
 
 function readSecondsRecord(value: unknown, path: string): ExerciseRecord {
   const obj = readObject(value, path)
+  const actualSec = readCount(obj.actual_sec, `${path}.actual_sec`)
   return {
     target_sec: readCount(obj.target_sec, `${path}.target_sec`),
-    actual_sec: readCount(obj.actual_sec, `${path}.actual_sec`),
-    success: readBoolean(obj.success, `${path}.success`),
+    actual_sec: actualSec,
+    // Same correction as daily-record.ts, so an older backup does not conflict with the corrected record.
+    success: readBoolean(obj.success, `${path}.success`) && actualSec > 0,
     ...(obj.inactive_time_ratio !== undefined
       ? { inactive_time_ratio: readCount(obj.inactive_time_ratio, `${path}.inactive_time_ratio`, 1) }
       : {}),

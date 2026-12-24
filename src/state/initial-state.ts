@@ -49,7 +49,8 @@ function isDeadhangLogged(record: DailyRecord | null): boolean {
 
 // Whether the logged run reached its target; `success` alone may have been downgraded by a later target raise.
 function reachedTarget(record: ExerciseRecord | undefined): boolean {
-  if (!record) return false
+  // A record is also written for an exercise that was never started, with `cancelled: false`.
+  if (!record || record.actual_sec === 0) return false
   return record.cancelled === undefined ? record.success : !record.cancelled
 }
 
