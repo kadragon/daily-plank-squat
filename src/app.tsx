@@ -137,15 +137,28 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   })
 
   // Mutual exclusion: only one timed exercise can run at a time
+  const plankActive = plank.state === 'RUNNING' || plank.state === 'COUNTDOWN'
+  const deadhangActive = deadhang.state === 'RUNNING' || deadhang.state === 'COUNTDOWN'
+
   const handlePlankStart = useCallback(() => {
-    if (deadhang.state === 'RUNNING' || deadhang.state === 'COUNTDOWN') return
+    if (deadhangActive) return
     plank.handleStart()
-  }, [deadhang.state, plank.handleStart])
+  }, [deadhangActive, plank.handleStart])
+
+  const handlePlankResume = useCallback(() => {
+    if (deadhangActive) return
+    plank.handleResume()
+  }, [deadhangActive, plank.handleResume])
 
   const handleDeadhangStart = useCallback(() => {
-    if (plank.state === 'RUNNING' || plank.state === 'COUNTDOWN') return
+    if (plankActive) return
     deadhang.handleStart()
-  }, [plank.state, deadhang.handleStart])
+  }, [plankActive, deadhang.handleStart])
+
+  const handleDeadhangResume = useCallback(() => {
+    if (plankActive) return
+    deadhang.handleResume()
+  }, [plankActive, deadhang.handleResume])
 
   // Reps exercise goal alert callbacks
   const squatGoalAlerts = useMemo(() => ({
@@ -347,10 +360,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               tomorrowDeltaSec={tomorrowPlan.plank_target_sec - plankTargetSec}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.plank_reason, 'plank')}
               keptResultSec={plank.earlierResultKept ? plank.result.actualSec : null}
-              startDisabled={deadhang.state === 'RUNNING' || deadhang.state === 'COUNTDOWN'}
+              startDisabled={deadhangActive}
               onStart={handlePlankStart}
               onPause={plank.handlePause}
-              onResume={plank.handleResume}
+              onResume={handlePlankResume}
               onCancel={plank.handleCancel}
               onNext={() => openNextExercise('plank')}
             />
@@ -410,10 +423,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               tomorrowDeltaSec={tomorrowPlan.deadhang_target_sec - deadhangTargetSec}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.deadhang_reason, 'deadhang')}
               keptResultSec={deadhang.earlierResultKept ? deadhang.result.actualSec : null}
-              startDisabled={plank.state === 'RUNNING' || plank.state === 'COUNTDOWN'}
+              startDisabled={plankActive}
               onStart={handleDeadhangStart}
               onPause={deadhang.handlePause}
-              onResume={deadhang.handleResume}
+              onResume={handleDeadhangResume}
               onCancel={deadhang.handleCancel}
               onNext={() => openNextExercise('deadhang')}
             />

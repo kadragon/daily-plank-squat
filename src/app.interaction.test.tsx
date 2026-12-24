@@ -933,3 +933,50 @@ test.each([
     Reflect.deleteProperty(document, 'hidden')
   }
 })
+
+test.each([
+  ['플랭크', '데드행', 'plank'],
+  ['데드행', '플랭크', 'deadhang'],
+] as const)('Paused %s cannot resume while %s is running, and can once it is cancelled', async (pausedLabel, otherLabel, pausedView) => {
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+  const view = render(<App initialView={pausedView} />)
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  fireEvent.click(view.getByRole('button', { name: '일시정지' }))
+  fireEvent.click(getChip(view, otherLabel))
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+
+  fireEvent.click(getChip(view, pausedLabel))
+  expect(view.getByRole('button', { name: '재개' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.click(view.getByRole('button', { name: '재개' }))
+  expect(view.container.querySelector('.plank-timer--paused')).toBeTruthy()
+
+  fireEvent.click(getChip(view, otherLabel))
+  await longPress(view.getByRole('button', { name: '취소' }))
+  fireEvent.click(getChip(view, pausedLabel))
+  fireEvent.click(view.getByRole('button', { name: '재개' }))
+  expect(view.container.querySelector('.plank-timer--running')).toBeTruthy()
+})
+
+test.each([
+  ['플랭크', '데드행', 'plank'],
+  ['데드행', '플랭크', 'deadhang'],
+] as const)('Paused %s cannot resume while %s is counting down, and can once it is cancelled', async (pausedLabel, otherLabel, pausedView) => {
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 1 }))
+  const view = render(<App initialView={pausedView} />)
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  fireEvent.click(await view.findByRole('button', { name: '일시정지' }, { timeout: 3000 }))
+  fireEvent.click(getChip(view, otherLabel))
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  expect(view.container.querySelector('.plank-timer--countdown')).toBeTruthy()
+
+  fireEvent.click(getChip(view, pausedLabel))
+  expect(view.getByRole('button', { name: '재개' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.click(view.getByRole('button', { name: '재개' }))
+  expect(view.container.querySelector('.plank-timer--paused')).toBeTruthy()
+
+  fireEvent.click(getChip(view, otherLabel))
+  fireEvent.click(view.getByRole('button', { name: '취소' }))
+  fireEvent.click(getChip(view, pausedLabel))
+  fireEvent.click(view.getByRole('button', { name: '재개' }))
+  expect(view.container.querySelector('.plank-timer--running')).toBeTruthy()
+})

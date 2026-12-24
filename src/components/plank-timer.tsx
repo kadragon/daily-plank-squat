@@ -150,7 +150,7 @@ export default function PlankTimer({
       case 'PAUSED':
         return (
           <div key={state} className="timer-controls">
-            <button type="button" className="btn timer-primary timer-primary--go" onClick={onResume}>
+            <button type="button" className="btn timer-primary timer-primary--go" onClick={onResume} disabled={startDisabled}>
               <PlayIcon />
               <span className="timer-primary__label">{TIMER_COPY.resume}</span>
             </button>
