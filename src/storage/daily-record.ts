@@ -215,22 +215,17 @@ export function entryDate(entry: unknown): string | null {
   return isRecord(entry) && typeof entry.date === 'string' ? entry.date : null
 }
 
-/** Puts the record in place of the entry for its date, or at the end. */
-export function putRecord(entries: unknown[], record: DailyRecord): void {
+export function saveRecord(record: DailyRecord): void {
+  if (!hasLocalStorage()) return
+
+  // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
+  const entries = readEntriesForUpdate()
   const existingIndex = entries.findIndex((entry) => entryDate(entry) === record.date)
   if (existingIndex >= 0) {
     entries[existingIndex] = record
   } else {
     entries.push(record)
   }
-}
-
-export function saveRecord(record: DailyRecord): void {
-  if (!hasLocalStorage()) return
-
-  // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
-  const entries = readEntriesForUpdate()
-  putRecord(entries, record)
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
 }
 
