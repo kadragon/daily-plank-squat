@@ -656,6 +656,30 @@ test('Unstarted timed exercises stay unsuccessful when another exercise is saved
   expect(saved?.deadhang).toMatchObject({ actual_sec: 0, success: false, cancelled: false })
 })
 
+test('Stored timed results open as they ended and are judged against a target changed later', async () => {
+  const plank = { target_sec: 90, actual_sec: 60, success: false, inactive_time_ratio: 0.25, cancelled: false }
+  const deadhang = { target_sec: 30, actual_sec: 20, success: false, inactive_time_ratio: 0, cancelled: true }
+  seedTodayRecord({ plank, deadhang })
+  const view = render(<App initialView="plank" />)
+  expect(view.getByText('결과: 60초')).toBeTruthy()
+  fireEvent.click(getChip(view, '데드행'))
+  expect(view.getByText('취소됨: 20초')).toBeTruthy()
+
+  fireEvent.click(getChip(view, '스쿼트'))
+  enterDoneReps(view, 'squat', '12')
+  await waitFor(() => expect(readStoredRecords()[0]?.squat.actual_reps).toBe(12))
+  expect(readStoredRecords()[0]).toMatchObject({ plank, deadhang })
+
+  // The plank run reached its goal, so it counts again; the dead hang was cancelled, so it does not.
+  fireEvent.click(getTab(view, '설정'))
+  setNumberInputValue(view.container.querySelector('#settings-target-plank') as Element, '60')
+  setNumberInputValue(view.container.querySelector('#settings-target-deadhang') as Element, '20')
+  await waitFor(() => expect(readStoredRecords()[0]).toMatchObject({
+    plank: { ...plank, target_sec: 60, success: true },
+    deadhang: { ...deadhang, target_sec: 20 },
+  }))
+})
+
 test('Squat complete shows the same recommendation before and after reload', async () => {
   const view = render(<App initialView="squat" />)
 

@@ -25,10 +25,7 @@ function renderReps(initialCount: number) {
   const completions: number[] = []
   const view = renderHook(() => useRepsExercise({
     exercise: 'squat',
-    initialCount,
-    initialTarget: 20,
-    initialSuccess: false,
-    initialCompleted: false,
+    initial: { count: initialCount, target: 20, success: false, completed: false },
     goalAlerts: { onProgress: () => {}, reset: () => {} },
     persistReason: 'squat-complete',
     requestPersist: () => {},

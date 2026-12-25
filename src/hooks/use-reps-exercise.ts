@@ -9,10 +9,7 @@ export const REPS_SET_IDLE_MS = 5 * 60_000
 
 export interface UseRepsExerciseOptions {
   exercise: ExerciseId
-  initialCount: number
-  initialTarget: number
-  initialSuccess: boolean
-  initialCompleted: boolean
+  initial: RepsResult
   goalAlerts: GoalAlerts
   persistReason: PersistReason
   requestPersist: (reason?: PersistReason) => void
@@ -36,17 +33,14 @@ export interface UseRepsExerciseReturn {
 
 export function useRepsExercise({
   exercise,
-  initialCount,
-  initialTarget,
-  initialSuccess,
-  initialCompleted,
+  initial,
   goalAlerts,
   persistReason,
   requestPersist,
   onComplete,
 }: UseRepsExerciseOptions): UseRepsExerciseReturn {
   // Ahead of `count` within one tap, before the change is rendered.
-  const countRef = useRef(initialCount)
+  const countRef = useRef(initial.count)
 
   // Wall-clock time, because performance.now() may stand still while the device sleeps.
   const lastActivityAtRef = useRef<number | null>(null)
@@ -62,10 +56,10 @@ export function useRepsExercise({
     [],
   )
 
-  const [count, setCount] = useState(initialCount)
-  const [target, setTarget] = useState(initialTarget)
-  const [success, setSuccess] = useState(initialSuccess)
-  const [completed, setCompleted] = useState(initialCompleted)
+  const [count, setCount] = useState(initial.count)
+  const [target, setTarget] = useState(initial.target)
+  const [success, setSuccess] = useState(initial.success)
+  const [completed, setCompleted] = useState(initial.completed)
 
   const handleDoneRepsChange = useCallback((rawValue: string) => {
     const nextCount = sanitizeDoneReps(Number(rawValue))
