@@ -81,8 +81,8 @@ function formatSigned(delta: number, format: (value: number) => string): string 
   return `${delta > 0 ? '+' : ''}${format(delta)}`
 }
 
-export function formatTomorrowRecommendation(target: number, delta: number, format: (value: number) => string): string {
-  return `내일 추천: ${format(target)} (${formatSigned(delta, format)})`
+export function formatTomorrowRecommendation(tomorrowTarget: number, target: number, format: (value: number) => string): string {
+  return `내일 추천: ${format(tomorrowTarget)} (${formatSigned(tomorrowTarget - target, format)})`
 }
 
 export const APP_COPY = {

@@ -396,7 +396,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       actual: format(actual),
       target: format(target),
       completed: success,
-      recommendationText: finished ? formatTomorrowRecommendation(tomorrowTarget, tomorrowTarget - target, format) : undefined,
+      recommendationText: finished ? formatTomorrowRecommendation(tomorrowTarget, target, format) : undefined,
     }
   })
 
@@ -406,7 +406,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   function renderTimer(id: TimedExerciseId) {
     const exercise = timed[id]
-    const tomorrowTarget = tomorrowPlan[`${id}_target_sec`]
     return (
       <>
         <PlankTimer
@@ -415,8 +414,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           targetSec={exercise.target}
           state={exercise.state}
           countdownMs={exercise.countdownMs}
-          tomorrowTargetSec={tomorrowTarget}
-          tomorrowDeltaSec={tomorrowTarget - exercise.target}
+          tomorrowTargetSec={tomorrowPlan[`${id}_target_sec`]}
           recommendationReasonText={getRecommendationReasonText(tomorrowPlan[`${id}_reason`], id)}
           keptResultSec={exercise.earlierResultKept ? exercise.result.actualSec : null}
           startDisabled={isOtherTimerActive(id)}
@@ -433,7 +431,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   function renderRepsCounter(id: RepsExerciseId) {
     const exercise = reps[id]
-    const tomorrowTarget = tomorrowPlan[`${id}_target_reps`]
     const ownFeedback = saveFeedback?.exercise === id ? saveFeedback : null
     return (
       <RepsCounter
@@ -444,8 +441,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
         count={exercise.count}
         targetReps={exercise.target}
         showRecommendation={exercise.completed && !isLate(id)}
-        tomorrowTargetReps={tomorrowTarget}
-        tomorrowDeltaReps={tomorrowTarget - exercise.target}
+        tomorrowTargetReps={tomorrowPlan[`${id}_target_reps`]}
         recommendationReasonText={getRecommendationReasonText(tomorrowPlan[`${id}_reason`], id)}
         saveFeedbackText={ownFeedback?.text}
         saveFeedbackTone={ownFeedback?.tone}

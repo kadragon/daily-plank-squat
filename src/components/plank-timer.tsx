@@ -15,7 +15,6 @@ interface PlankTimerProps {
   state?: PlankState
   countdownMs?: number
   tomorrowTargetSec?: number
-  tomorrowDeltaSec?: number
   recommendationReasonText?: string
   keptResultSec?: number | null
   startDisabled?: boolean
@@ -63,7 +62,6 @@ export default function PlankTimer({
   state = 'IDLE',
   countdownMs = 0,
   tomorrowTargetSec = 0,
-  tomorrowDeltaSec = 0,
   recommendationReasonText = '',
   keptResultSec = null,
   startDisabled = false,
@@ -210,7 +208,7 @@ export default function PlankTimer({
         ? (
           <div className="recommendation-note">
             <div className="recommendation-note__target">
-              {formatTomorrowRecommendation(tomorrowTargetSec, tomorrowDeltaSec, formatSeconds)}
+              {formatTomorrowRecommendation(tomorrowTargetSec, targetSec, formatSeconds)}
             </div>
             <div className="recommendation-note__reason">{recommendationReasonText}</div>
           </div>
