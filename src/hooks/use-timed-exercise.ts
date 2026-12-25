@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createVisibilityTracker, getInactiveTimeRatio, onVisibilityChange, type VisibilityTracker } from './use-visibility'
 import type { GoalAlerts } from '../models/goal-alerts'
 import { createPlankTimer, type PlankTimer as DomainPlankTimer } from '../models/plank-timer'
-import type { ExerciseId } from '../storage/settings'
+import type { TimedExerciseId } from '../storage/settings'
 import type { ExerciseRecord, PlankState } from '../types'
 import { nowMs } from '../utils/now-ms'
 
@@ -12,17 +12,21 @@ interface TimedWorkoutResult {
 }
 
 interface UseTimedExerciseOptions {
-  exercise: ExerciseId
+  exercise: TimedExerciseId
   initial: Required<ExerciseRecord>
   /** Overrides the state the initial values lead to. */
   initialState?: PlankState
   countdownSec: number
   goalAlerts: GoalAlerts
-  requestPersist: () => void
+  requestPersist: (exercise: TimedExerciseId) => void
 }
 
 export interface UseTimedExerciseReturn {
   state: PlankState
+  /** Running or counting down. */
+  active: boolean
+  /** Active or paused: turning the exercise off now would hide a timer that still runs or blocks the other one. */
+  unfinished: boolean
   elapsedMs: number
   countdownMs: number
   target: number
@@ -152,7 +156,7 @@ export function useTimedExercise({
     if (cancelResult && !wasCountdown) {
       const elapsed = timerRef.current?.getCurrentElapsed(now) ?? 0
       logRun({ actualSec: cancelResult.actual_sec, success: false }, elapsed)
-      requestPersist()
+      requestPersist(exercise)
     }
     syncState()
     if (wasCountdown && previousResultRef.current) {
@@ -161,7 +165,7 @@ export function useTimedExercise({
       // The timer is idle again, but the screen still ends on the kept result.
       setState('CANCELLED')
     }
-  }, [logRun, requestPersist, syncState])
+  }, [exercise, logRun, requestPersist, syncState])
 
   const restart = useCallback((from: Required<ExerciseRecord>) => {
     const next = openRecord(from)
@@ -240,7 +244,7 @@ export function useTimedExercise({
             { actualSec: completeResult.actual_sec, success: completeResult.success },
             timerRef.current?.getCurrentElapsed(now) ?? currentElapsed,
           )
-          requestPersist()
+          requestPersist(exercise)
         }
         syncState(now)
         return
@@ -270,8 +274,12 @@ export function useTimedExercise({
     cancelled: logged && !result.success,
   }), [targetSec, judgedResult, logged, result.success])
 
+  const active = state === 'RUNNING' || state === 'COUNTDOWN'
+
   return {
     state,
+    active,
+    unfinished: active || state === 'PAUSED',
     elapsedMs,
     countdownMs,
     target: targetSec,

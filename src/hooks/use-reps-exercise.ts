@@ -1,19 +1,19 @@
 import { useCallback, useRef, useState } from 'react'
 import type { GoalAlerts } from '../models/goal-alerts'
 import { isRepsTargetMet, sanitizeDoneReps } from '../models/reps-counter'
-import type { PersistReason, RepsResult } from '../state/build-daily-record'
-import type { ExerciseId } from '../storage/settings'
+import type { RepsResult } from '../state/build-daily-record'
+import type { RepsExerciseId } from '../storage/settings'
 
 // Reps have no end signal other than 완료, so a set left alone this long counts as over.
 export const REPS_SET_IDLE_MS = 5 * 60_000
 
 export interface UseRepsExerciseOptions {
-  exercise: ExerciseId
+  exercise: RepsExerciseId
   initial: RepsResult
   goalAlerts: GoalAlerts
-  persistReason: PersistReason
-  requestPersist: (reason?: PersistReason) => void
-  onComplete: (finalCount: number, target: number) => void
+  requestPersist: (exercise: RepsExerciseId) => void
+  /** Called in place of `requestPersist` when the set is finished, so it has to save as well. */
+  onComplete: (exercise: RepsExerciseId) => void
 }
 
 export interface UseRepsExerciseReturn {
@@ -35,7 +35,6 @@ export function useRepsExercise({
   exercise,
   initial,
   goalAlerts,
-  persistReason,
   requestPersist,
   onComplete,
 }: UseRepsExerciseOptions): UseRepsExerciseReturn {
@@ -68,7 +67,7 @@ export function useRepsExercise({
     setCount(nextCount)
     setSuccess(isRepsTargetMet(nextCount, target))
     goalAlerts.onProgress(exercise, nextCount, target)
-    requestPersist()
+    requestPersist(exercise)
   }, [exercise, target, goalAlerts, requestPersist])
 
   const updateTarget = useCallback((value: number) => {
@@ -86,9 +85,8 @@ export function useRepsExercise({
     goalAlerts.onProgress(exercise, finalCount, target)
     setSuccess(isRepsTargetMet(finalCount, target))
     setCompleted(true)
-    onComplete(finalCount, target)
-    requestPersist(persistReason)
-  }, [exercise, target, goalAlerts, persistReason, requestPersist, onComplete])
+    onComplete(exercise)
+  }, [exercise, target, goalAlerts, onComplete])
 
   const restart = useCallback((from: RepsResult) => {
     countRef.current = from.count

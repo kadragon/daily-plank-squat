@@ -1,4 +1,7 @@
 export type ExerciseId = 'plank' | 'squat' | 'pushup' | 'deadhang' | 'dumbbell'
+/** Exercises held for a time; the others are counted in repetitions. */
+export type TimedExerciseId = 'plank' | 'deadhang'
+export type RepsExerciseId = Exclude<ExerciseId, TimedExerciseId>
 
 export interface ExerciseSettings {
   enabled: boolean
@@ -13,6 +16,10 @@ export const SETTINGS_STORAGE_KEY = 'app-settings'
 const STORAGE_KEY = SETTINGS_STORAGE_KEY
 
 export const ALL_EXERCISES = ['plank', 'squat', 'pushup', 'deadhang', 'dumbbell'] as const satisfies readonly ExerciseId[]
+
+export function isTimedExercise(id: ExerciseId): id is TimedExerciseId {
+  return id === 'plank' || id === 'deadhang'
+}
 
 function defaultSettings(): AppSettings {
   return {
