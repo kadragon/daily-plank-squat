@@ -359,11 +359,12 @@ export function computeTomorrowPlan(
     day_type: 'training',
   }
 
-  if (records.length === 0) {
+  const history = targetDate ? records.filter((record) => record.date < targetDate) : records
+  if (history.length === 0) {
     return emptyPlan
   }
 
-  const sorted = sortByDateAscending(records)
+  const sorted = sortByDateAscending(history)
   const snapshots = computeFatigueSeries(sorted, params, baseTargets)
   const lastRecord = sorted.at(-1)
   const latest = snapshots.at(-1)

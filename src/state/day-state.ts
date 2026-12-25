@@ -31,7 +31,7 @@ export function createDayState(records: DailyRecord[], today: string): DayState 
   const record = records.find(({ date }) => date === today)
   const { exercises, fatigue } = record
     ? { exercises: perExercise((id) => ({ target: exerciseResult(record, id)?.target ?? 0 })), fatigue: record.fatigue }
-    : planForDate(records.filter(({ date }) => date < today), today)
+    : planForDate(records, today)
 
   const timed = (id: TimedExerciseId) => timedSlot(
     exercises[id].target,

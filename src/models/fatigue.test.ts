@@ -733,3 +733,16 @@ test('records from before dumbbell curls start that exercise at its base target'
   expect(computeFatigueSeries(records, params, baseTargets).at(-1)?.byExercise.dumbbell).toBe(0)
   expect(computeTomorrowPlan(records, params, baseTargets).exercises.dumbbell).toEqual({ target: 10, reason: 'not_met_hold' })
 })
+
+test('computeTomorrowPlan ignores future records starting on the target date', () => {
+  const history = [
+    dailyRecord('2026-02-18', 60, 60, true, 20, 20, true),
+    dailyRecord('2026-02-19', 60, 60, true, 20, 20, true),
+  ]
+  const tomorrow = '2026-02-20'
+  const expected = computeTomorrowPlan(history, params, baseTargets, tomorrow)
+  expect(expected.exercises.squat.target).toBe(21)
+
+  const future = dailyRecord(tomorrow, 60, 60, true, 100, 100, true)
+  expect(computeTomorrowPlan([...history, future], params, baseTargets, tomorrow)).toEqual(expected)
+})
