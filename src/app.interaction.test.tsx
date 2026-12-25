@@ -653,7 +653,7 @@ test('Tapping +1, +5 and −1 on the dumbbell screen updates the count and saves
   await waitFor(() => {
     const stored = readStoredRecords()
     expect(stored).toHaveLength(1)
-    expect(stored[0]?.dumbbell.actual_reps).toBe(6)
+    expect(stored[0]?.dumbbell?.actual_reps).toBe(6)
   })
 })
 

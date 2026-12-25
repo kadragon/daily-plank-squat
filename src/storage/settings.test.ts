@@ -49,6 +49,7 @@ test('saveSettings persists and loadSettings reads back', () => {
       deadhang: { enabled: false },
       dumbbell: { enabled: true },
     },
+    countdownSec: 5,
   }
 
   saveSettings(settings)

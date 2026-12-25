@@ -12,6 +12,7 @@ function defaultSettings(): AppSettings {
       deadhang: { enabled: true },
       dumbbell: { enabled: true },
     },
+    countdownSec: 5,
   }
 }
 
