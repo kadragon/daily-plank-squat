@@ -42,7 +42,3 @@ export function getInactiveTimeRatio(tracker: VisibilityTracker, totalDurationMs
   if (totalDurationMs <= 0) return 0
   return Math.min(1, hiddenTotal / totalDurationMs)
 }
-
-export function useVisibility() {
-  return createVisibilityTracker()
-}

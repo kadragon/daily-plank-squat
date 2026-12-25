@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import App, { computeSquatSuccess } from './app'
+import App from './app'
 
 test('App renders plank/squat/deadhang detail, today, and history views', () => {
   const plankHtml = renderToStaticMarkup(<App initialView="plank" />)
@@ -54,12 +54,6 @@ test('Wake lock notice div has wake-lock-notice class', () => {
   )
 
   expect(html).toContain('wake-lock-notice')
-})
-
-test('computeSquatSuccess succeeds once reps reach or exceed the target', () => {
-  expect(computeSquatSuccess(10, 10)).toBe(true)
-  expect(computeSquatSuccess(10, 20)).toBe(false)
-  expect(computeSquatSuccess(20, 15)).toBe(true)
 })
 
 test('App nav shows exactly three tabs in order 오늘 운동, 기록, 설정', () => {

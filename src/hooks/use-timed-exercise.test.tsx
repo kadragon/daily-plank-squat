@@ -64,6 +64,7 @@ function renderTimed(
 ) {
   const persisted: number[] = []
   const view = renderHook(({ targetSec }) => useTimedExercise({
+    exercise: 'plank',
     initialState: 'IDLE',
     initialActualSec: initial.actualSec,
     initialSuccess: initial.success,
@@ -71,7 +72,7 @@ function renderTimed(
     initialInactiveTimeRatio: initial.inactiveTimeRatio ?? 0,
     targetSec,
     countdownSec,
-    onProgressSeconds: () => {},
+    goalAlerts: { onProgress: () => {}, reset: () => {} },
     requestPersist: () => { persisted.push(now) },
   }), { initialProps: { targetSec: initialTargetSec } })
   return { view, persisted }

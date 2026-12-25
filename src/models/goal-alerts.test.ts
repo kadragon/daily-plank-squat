@@ -1,68 +1,47 @@
-import { test, expect } from 'bun:test'
+import { expect, test } from 'bun:test'
 import { createGoalAlerts } from './goal-alerts'
 
-test('Sound plays on plank goal reached', () => {
+function recordAlerts() {
   const played: string[] = []
-  const alerts = createGoalAlerts((goal) => played.push(goal))
+  return { played, alerts: createGoalAlerts((goal) => played.push(goal)) }
+}
 
-  alerts.onPlankProgress(60, 60)
+test('A goal sounds when it is reached, not before', () => {
+  const { played, alerts } = recordAlerts()
 
+  alerts.onProgress('plank', 59, 60)
+  expect(played).toEqual([])
+
+  alerts.onProgress('plank', 60, 60)
   expect(played).toEqual(['plank'])
 })
 
-test('Sound plays on squat goal reached', () => {
-  const played: string[] = []
-  const alerts = createGoalAlerts((goal) => played.push(goal))
+test('A reached goal does not sound again', () => {
+  const { played, alerts } = recordAlerts()
 
-  alerts.onSquatProgress(20, 20)
-
-  expect(played).toEqual(['squat'])
-})
-
-test('No repeat alert if goal already reached', () => {
-  const played: string[] = []
-  const alerts = createGoalAlerts((goal) => played.push(goal))
-
-  alerts.onPlankProgress(60, 60)
-  alerts.onPlankProgress(61, 60)
-
-  expect(played).toEqual(['plank'])
-})
-
-test('GoalAlerts has onPushupProgress that fires at target', () => {
-  const played: string[] = []
-  const alerts = createGoalAlerts((goal) => played.push(goal))
-
-  alerts.onPushupProgress(15, 15)
+  alerts.onProgress('pushup', 15, 15)
+  alerts.onProgress('pushup', 16, 15)
 
   expect(played).toEqual(['pushup'])
 })
 
-test('Pushup goal alert does not repeat after first trigger', () => {
-  const played: string[] = []
-  const alerts = createGoalAlerts((goal) => played.push(goal))
+test('Each exercise has its own goal', () => {
+  const { played, alerts } = recordAlerts()
 
-  alerts.onPushupProgress(15, 15)
-  alerts.onPushupProgress(16, 15)
+  alerts.onProgress('squat', 20, 20)
+  alerts.onProgress('deadhang', 30, 30)
 
-  expect(played).toEqual(['pushup'])
+  expect(played).toEqual(['squat', 'deadhang'])
 })
 
-test('GoalAlerts has onDeadhangProgress that fires at target', () => {
-  const played: string[] = []
-  const alerts = createGoalAlerts((goal) => played.push(goal))
+test('A reset lets only that goal sound again', () => {
+  const { played, alerts } = recordAlerts()
+  alerts.onProgress('squat', 20, 20)
+  alerts.onProgress('plank', 60, 60)
 
-  alerts.onDeadhangProgress(30, 30)
+  alerts.reset('squat')
+  alerts.onProgress('squat', 20, 20)
+  alerts.onProgress('plank', 60, 60)
 
-  expect(played).toEqual(['deadhang'])
-})
-
-test('Deadhang goal alert does not repeat after first trigger', () => {
-  const played: string[] = []
-  const alerts = createGoalAlerts((goal) => played.push(goal))
-
-  alerts.onDeadhangProgress(30, 30)
-  alerts.onDeadhangProgress(31, 30)
-
-  expect(played).toEqual(['deadhang'])
+  expect(played).toEqual(['squat', 'plank', 'squat'])
 })

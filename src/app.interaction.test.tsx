@@ -1307,6 +1307,55 @@ describe('App left open past midnight', () => {
     expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(1)
   })
 
+  describe('goal alert', () => {
+    const originalVibrate = navigator.vibrate
+    let alerts = 0
+
+    beforeEach(() => {
+      alerts = 0
+      Object.defineProperty(navigator, 'vibrate', { configurable: true, value: () => { alerts += 1; return true } })
+    })
+
+    afterEach(() => {
+      Object.defineProperty(navigator, 'vibrate', { configurable: true, value: originalVibrate })
+    })
+
+    test('Every exercise alerts once when its own goal is reached', async () => {
+      const view = render(<App initialView="squat" />)
+      for (const [label, prefix, target] of [['스쿼트', 'squat', 20], ['푸시업', 'pushup', 15], ['덤벨 컬', 'dumbbell', 10]] as const) {
+        openChip(view, label)
+        alerts = 0
+        enterDoneReps(view, prefix, String(target - 1))
+        expect(alerts).toBe(0)
+        tap(view.getByRole('button', { name: '1회 추가' }))
+        expect(alerts).toBe(1)
+        tap(view.getByRole('button', { name: '1회 추가' }))
+        expect(alerts).toBe(1)
+      }
+
+      for (const [label, targetSec] of [['플랭크', 60], ['데드행', 30]] as const) {
+        openChip(view, label)
+        alerts = 0
+        tap(view.getByRole('button', { name: '시작' }))
+        skippedMs += targetSec * 1000
+        await waitFor(() => expect(view.getByRole('button', { name: /다음 운동/ })).toBeTruthy())
+        expect(alerts).toBe(1)
+      }
+    })
+
+    test('A new day alerts again for a goal already reached the day before', () => {
+      const view = render(<App initialView="squat" />)
+      enterDoneReps(view, 'squat', '30')
+      tap(view.getByRole('button', { name: '스쿼트 완료' }))
+      expect(alerts).toBe(1)
+
+      setClock(NEXT_DAY, '08:00')
+      returnToApp()
+      enterDoneReps(view, 'squat', '30')
+      expect(alerts).toBe(2)
+    })
+  })
+
   test('A reps set in progress at midnight is saved to the day it started, the next set to the new day', () => {
     const view = render(<App initialView="squat" />)
     tap(view.getByRole('button', { name: '5회 추가' }))
