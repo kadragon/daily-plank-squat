@@ -22,14 +22,13 @@ afterEach(() => {
 })
 
 function renderReps(initialCount: number) {
-  const completions: number[] = []
+  const completions: string[] = []
   const view = renderHook(() => useRepsExercise({
     exercise: 'squat',
     initial: { count: initialCount, target: 20, success: false, completed: false },
     goalAlerts: { onProgress: () => {}, reset: () => {} },
-    persistReason: 'squat-complete',
     requestPersist: () => {},
-    onComplete: (finalCount) => { completions.push(finalCount) },
+    onComplete: (exercise) => { completions.push(exercise) },
   }))
   return { view, completions }
 }
@@ -39,7 +38,7 @@ test('completing at zero reps records the target', () => {
 
   act(() => view.result.current.handleComplete())
 
-  expect(completions).toEqual([20])
+  expect(completions).toEqual(['squat'])
   expect(view.result.current.count).toBe(20)
 })
 
@@ -51,6 +50,6 @@ test('a count committed in the same tap as completion is kept, not replaced by t
     view.result.current.handleComplete()
   })
 
-  expect(completions).toEqual([15])
+  expect(completions).toEqual(['squat'])
   expect(view.result.current.count).toBe(15)
 })

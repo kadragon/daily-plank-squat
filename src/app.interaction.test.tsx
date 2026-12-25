@@ -4,7 +4,7 @@ import { Window } from 'happy-dom'
 import App from './app'
 import { planForDate } from './state/build-daily-record'
 import type { DailyRecord } from './types'
-import { getTodayDateKey } from './utils/date-key'
+import { addDaysToDateKey, getTodayDateKey } from './utils/date-key'
 
 const happyWindow = new Window({ url: 'https://localhost/' })
 happyWindow.SyntaxError = SyntaxError
@@ -780,6 +780,63 @@ test('Complete click shows save feedback lifecycle for squat', async () => {
   })
 })
 
+test.each([
+  ['스쿼트', 'squat', '푸시업'],
+  ['푸시업', 'pushup', '덤벨 컬'],
+  ['덤벨 컬', 'dumbbell', '스쿼트'],
+] as const)('Completing %s reports the save on its own screen only', async (label, id, otherLabel) => {
+  const view = render(<App initialView={id} />)
+  fireEvent.click(view.getByRole('button', { name: `${label} 완료` }))
+  expect(view.getByText('저장 중...')).toBeTruthy()
+
+  fireEvent.click(getChip(view, otherLabel))
+  expect(view.queryByText('저장 중...')).toBeNull()
+
+  fireEvent.click(getChip(view, label))
+  await waitFor(() => expect(view.getByText('방금 저장됨')).toBeTruthy())
+  expect(readStoredRecords()[0]?.[`${id}_completed`]).toBe(true)
+})
+
+const DISTINCT_RESULTS: Partial<DailyRecord> = {
+  plank: { target_sec: 61, actual_sec: 71, success: true, cancelled: false },
+  squat: { target_reps: 22, actual_reps: 32, success: true },
+  pushup: { target_reps: 13, actual_reps: 23, success: true },
+  deadhang: { target_sec: 34, actual_sec: 44, success: true, cancelled: false },
+  dumbbell: { target_reps: 15, actual_reps: 25, success: true },
+  squat_completed: true,
+  pushup_completed: true,
+  dumbbell_completed: true,
+}
+
+test('Every exercise shows its own values, recommendation, setting and title', () => {
+  seedTodayRecord(DISTINCT_RESULTS)
+  const plan = planForDate(readStoredRecords(), addDaysToDateKey(getTodayDateKey(), 1))
+  const view = render(<App />)
+  const exercises = [
+    { label: '플랭크', id: 'plank', title: '플랭크 타이머', actual: '71초', target: '61초', shown: '결과: 71초', next: `${plan.plank_target_sec}초 (+${plan.plank_target_sec - 61}초)` },
+    { label: '스쿼트', id: 'squat', title: '스쿼트 카운터', actual: '32회', target: '22회', shown: '32/ 22', next: `${plan.squat_target_reps}회 (+${plan.squat_target_reps - 22}회)` },
+    { label: '푸시업', id: 'pushup', title: '푸시업 카운터', actual: '23회', target: '13회', shown: '23/ 13', next: `${plan.pushup_target_reps}회 (+${plan.pushup_target_reps - 13}회)` },
+    { label: '데드행', id: 'deadhang', title: '데드행 타이머', actual: '44초', target: '34초', shown: '결과: 44초', next: `${plan.deadhang_target_sec}초 (+${plan.deadhang_target_sec - 34}초)` },
+    { label: '덤벨 컬', id: 'dumbbell', title: '덤벨 컬 카운터', actual: '25회', target: '15회', shown: '25/ 15', next: `${plan.dumbbell_target_reps}회 (+${plan.dumbbell_target_reps - 15}회)` },
+  ] as const
+
+  for (const { label, title, actual, target, shown, next } of exercises) {
+    fireEvent.click(getTab(view, '오늘 운동'))
+    fireEvent.click(view.getByRole('button', { name: `${label} 열기, ${actual} / ${target}, 완료, 내일 추천: ${next}` }))
+    const stage = view.container.querySelector('.view-stage')
+    expect(stage?.querySelector('h2')?.textContent).toBe(title)
+    expect(stage?.textContent).toContain(shown)
+    expect(stage?.querySelector('.recommendation-note__target')?.textContent).toBe(`내일 추천: ${next}`)
+    expect(stage?.querySelector('.recommendation-note__reason')?.textContent).toBe('초심자 단계 — 안전한 점진적 증량')
+  }
+
+  fireEvent.click(getTab(view, '설정'))
+  for (const { id, target } of exercises) {
+    const input = view.container.querySelector<HTMLInputElement>(`#settings-target-${id}`)
+    expect(`${input?.value}${input?.nextElementSibling?.textContent}`).toBe(target)
+  }
+})
+
 test('Input change save path does not show complete save feedback', async () => {
   const view = render(<App initialView="squat" />)
   enterDoneReps(view, 'squat', '8')
@@ -1317,6 +1374,24 @@ describe('App left open past midnight', () => {
     tap(view.getByRole('button', { name: '1회 추가' }))
     expect(storedRecord(FIRST_DAY)).toEqual(firstDay)
     expect(storedRecord(NEXT_DAY).squat).toEqual({ target_reps: planned, actual_reps: 1, success: false })
+  })
+
+  test('Every finished exercise starts the new day empty, with its own planned target', () => {
+    setClock(FIRST_DAY, '20:00')
+    seedTodayRecord(DISTINCT_RESULTS)
+    const view = render(<App />)
+
+    setClock(NEXT_DAY, '08:00')
+    returnToApp()
+
+    const plan = planForDate(readStoredRecords(), NEXT_DAY)
+    expect(Array.from(view.container.querySelectorAll('.exercise-card'), (card) => card.getAttribute('aria-label'))).toEqual([
+      `플랭크 열기, 0초 / ${plan.plank_target_sec}초`,
+      `스쿼트 열기, 0회 / ${plan.squat_target_reps}회`,
+      `푸시업 열기, 0회 / ${plan.pushup_target_reps}회`,
+      `데드행 열기, 0초 / ${plan.deadhang_target_sec}초`,
+      `덤벨 컬 열기, 0회 / ${plan.dumbbell_target_reps}회`,
+    ])
   })
 
   test('The first tap after midnight counts for the new day even when nothing announced the date change', () => {

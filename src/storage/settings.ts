@@ -1,4 +1,7 @@
 export type ExerciseId = 'plank' | 'squat' | 'pushup' | 'deadhang' | 'dumbbell'
+/** Exercises held for a time; the others are counted in repetitions. */
+export type TimedExerciseId = 'plank' | 'deadhang'
+export type RepsExerciseId = Exclude<ExerciseId, TimedExerciseId>
 
 export interface ExerciseSettings {
   enabled: boolean

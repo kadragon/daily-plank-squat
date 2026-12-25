@@ -39,15 +39,11 @@ import {
   formatTomorrowRecommendation,
   getRecommendationReasonText,
 } from './locales/ko'
-import { ALL_EXERCISES, loadSettings, saveSettings, type AppSettings, type ExerciseId } from './storage/settings'
+import { ALL_EXERCISES, loadSettings, saveSettings, type AppSettings, type ExerciseId, type RepsExerciseId } from './storage/settings'
 import {
   summarizeDay,
-  getCompleteSaveFeedbackTarget,
   type DaySlots,
-  type PersistReason,
   type RepsResult,
-  type CompleteSaveFeedbackTarget,
-  type SaveFeedbackTone,
 } from './state/build-daily-record'
 import {
   createDayLedger,
@@ -68,6 +64,10 @@ interface AppProps {
 }
 
 const APPLE_HEALTH_SHORTCUT_NAME = 'DailyPlankSquatToHealth'
+
+/** What a save has to report on besides storing the record. */
+type PersistReason = 'general' | 'settings-target' | { completed: RepsExerciseId }
+
 interface ExerciseProgress {
   actual: number
   target: number
@@ -113,9 +113,9 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   const [persistRequest, setPersistRequest] = useState<{ id: number, reason: PersistReason }>({ id: 0, reason: 'general' })
   const [completeSaveFeedback, setCompleteSaveFeedback] = useState<{
-    target: CompleteSaveFeedbackTarget
+    target: RepsExerciseId
     text: string
-    tone: SaveFeedbackTone
+    tone: 'info' | 'success' | 'error'
   } | null>(null)
   // Kept apart because settings and targets are stored separately, so storing one does not mean the other is stored.
   const [settingsUnsaved, setSettingsUnsaved] = useState(false)
@@ -135,18 +135,9 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   // Exercises changed since the last save; they decide which day's record is written.
   const touchedRef = useRef(new Set<ExerciseId>())
-  const persistExercise = useMemo(() => {
-    const forExercise = (id: ExerciseId) => (reason?: PersistReason) => {
-      touchedRef.current.add(id)
-      requestPersist(reason)
-    }
-    return {
-      plank: forExercise('plank'),
-      squat: forExercise('squat'),
-      pushup: forExercise('pushup'),
-      deadhang: forExercise('deadhang'),
-      dumbbell: forExercise('dumbbell'),
-    }
+  const persistExercise = useCallback((id: ExerciseId, reason?: PersistReason) => {
+    touchedRef.current.add(id)
+    requestPersist(reason)
   }, [requestPersist])
 
   // Timed exercise hooks
@@ -156,7 +147,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initialState: initialPlankState,
     countdownSec: appSettings.countdownSec,
     goalAlerts,
-    requestPersist: persistExercise.plank,
+    requestPersist: persistExercise,
   })
 
   const deadhang = useTimedExercise({
@@ -164,7 +155,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     initial: initial.deadhang,
     countdownSec: appSettings.countdownSec,
     goalAlerts,
-    requestPersist: persistExercise.deadhang,
+    requestPersist: persistExercise,
   })
 
   // Mutual exclusion: only one timed exercise can run at a time
@@ -197,49 +188,35 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     deadhang.handleResume()
   }, [plankActive, deadhang.handleResume])
 
-  const showSaveFeedback = useCallback((target: CompleteSaveFeedbackTarget) => {
+  const handleRepsComplete = useCallback((id: RepsExerciseId) => {
     clearCompleteSaveFeedbackTimer()
-    setCompleteSaveFeedback({ target, text: SAVE_FEEDBACK.saving, tone: 'info' })
-  }, [clearCompleteSaveFeedbackTimer])
-
-  const onSquatComplete = useCallback(() => {
-    showSaveFeedback('squat')
-  }, [showSaveFeedback])
-
-  const onPushupComplete = useCallback(() => {
-    showSaveFeedback('pushup')
-  }, [showSaveFeedback])
-
-  const onDumbbellComplete = useCallback(() => {
-    showSaveFeedback('dumbbell')
-  }, [showSaveFeedback])
+    setCompleteSaveFeedback({ target: id, text: SAVE_FEEDBACK.saving, tone: 'info' })
+    persistExercise(id, { completed: id })
+  }, [clearCompleteSaveFeedbackTimer, persistExercise])
 
   // Reps exercise hooks
   const squat = useRepsExercise({
     exercise: 'squat',
     initial: initial.squat,
     goalAlerts,
-    persistReason: 'squat-complete',
-    requestPersist: persistExercise.squat,
-    onComplete: onSquatComplete,
+    requestPersist: persistExercise,
+    onComplete: handleRepsComplete,
   })
 
   const pushup = useRepsExercise({
     exercise: 'pushup',
     initial: initial.pushup,
     goalAlerts,
-    persistReason: 'pushup-complete',
-    requestPersist: persistExercise.pushup,
-    onComplete: onPushupComplete,
+    requestPersist: persistExercise,
+    onComplete: handleRepsComplete,
   })
 
   const dumbbellExercise = useRepsExercise({
     exercise: 'dumbbell',
     initial: initial.dumbbell,
     goalAlerts,
-    persistReason: 'dumbbell-complete',
-    requestPersist: persistExercise.dumbbell,
-    onComplete: onDumbbellComplete,
+    requestPersist: persistExercise,
+    onComplete: handleRepsComplete,
   })
 
   const handleExportToHealth = useCallback(() => {
@@ -284,7 +261,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       case 'deadhang': deadhang.setTarget(value); break
       case 'dumbbell': dumbbellExercise.setTarget(value); break
     }
-    persistExercise[id]('settings-target')
+    persistExercise(id, 'settings-target')
   }
 
   // Swipe navigation
@@ -366,8 +343,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   }
 
   const persist = useEffectEvent((reason: PersistReason) => {
-    const feedbackTarget = getCompleteSaveFeedbackTarget(reason)
-    const scheduleCompleteSaveFeedbackSuccess = (target: CompleteSaveFeedbackTarget) => {
+    const feedbackTarget = typeof reason === 'object' ? reason.completed : null
+    const scheduleCompleteSaveFeedbackSuccess = (target: RepsExerciseId) => {
       clearCompleteSaveFeedbackTimer()
       completeSaveFeedbackTimerRef.current = setTimeout(() => {
         setCompleteSaveFeedback({ target, text: SAVE_FEEDBACK.saved, tone: 'success' })
