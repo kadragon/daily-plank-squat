@@ -166,3 +166,16 @@ test('buildDailyStatsSeries keeps real days charted when a record is dated in th
   expect(series.map((point) => point.date)).toEqual(['2026-01-31', '2026-02-01'])
   expect(series.map((point) => point.actuals?.plank ?? null)).toEqual([50, 60])
 })
+
+test('all-range totals and charts exclude future records and include today', () => {
+  const today = '2026-02-20'
+  const records = [
+    record('2026-02-19', 60, 20, 15),
+    record(today, 60, 20, 15),
+    record('2026-02-21', 60, 100, 15),
+  ]
+  const totals = computeWorkoutTotals(filterRecordsByRange(records, 'all', today))
+  const series = buildDailyStatsSeries(records, 'all', today)
+  expect(series.map((point) => point.actuals?.squat)).toEqual([20, 20])
+  expect(totals.squat).toBe(40)
+})

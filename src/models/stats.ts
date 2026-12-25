@@ -23,12 +23,10 @@ export function filterRecordsByRange(
   range: StatsRange,
   todayDateKey = getTodayDateKey(),
 ): DailyRecord[] {
-  const sorted = toSortedRecords(records)
-  if (range === 'all') return sorted
-
-  const lowerBound = rangeStartDateKey(range, todayDateKey)
-
-  return sorted.filter((record) => record.date >= lowerBound && record.date <= todayDateKey)
+  const lowerBound = range === 'all' ? null : rangeStartDateKey(range, todayDateKey)
+  return toSortedRecords(records.filter((record) =>
+    record.date <= todayDateKey && (lowerBound === null || record.date >= lowerBound),
+  ))
 }
 
 export function computeWorkoutTotals(records: DailyRecord[]): Record<ExerciseId, number> {
@@ -50,10 +48,8 @@ export function buildDailyStatsSeries(
   range: StatsRange = 'all',
   todayDateKey = getTodayDateKey(),
 ): DailyStatsPoint[] {
-  // Future-dated records (wrong clock, imported backup) are not charted; they would push
-  // every real day out of the capped 'all' window.
   const inRange = filterRecordsByRange(records, range, todayDateKey)
-    .filter((record) => isValidDateKey(record.date) && record.date <= todayDateKey)
+    .filter((record) => isValidDateKey(record.date))
   if (range === 'all' && inRange.length === 0) return []
 
   const byDate = new Map(inRange.map((record) => [record.date, record]))
