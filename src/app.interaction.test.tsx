@@ -983,6 +983,25 @@ describe('App open in two tabs', () => {
   })
 })
 
+test('A failed completion message goes away once a later save stores that day', () => {
+  const view = render(<App initialView="squat" />)
+  const openChip = (name: string) => fireEvent.click(view.getByRole('button', { name }))
+  withFailingStorage(() => {
+    fireEvent.click(view.getByRole('button', { name: '스쿼트 완료' }))
+    openChip('푸시업')
+    fireEvent.click(view.getByRole('button', { name: '1회 추가' }))
+    openChip('스쿼트')
+    expect(view.getByText(SAVE_FAILED)).toBeTruthy()
+  })
+
+  openChip('푸시업')
+  fireEvent.click(view.getByRole('button', { name: '1회 추가' }))
+  openChip('스쿼트')
+
+  expect(readStoredRecords()[0]?.squat_completed).toBe(true)
+  expect(view.queryByText(SAVE_FAILED)).toBeNull()
+})
+
 test('In-progress squat draft with reps does not show recommendation on reload', () => {
   seedTodayRecord({
     squat: { target_reps: 20, actual_reps: 12, success: false },

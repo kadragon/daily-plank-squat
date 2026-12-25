@@ -126,6 +126,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     target: RepsExerciseId
     text: string
     tone: 'info' | 'success' | 'error'
+    /** The day a failed save was for. */
+    unsavedDay?: string
   } | null>(null)
   // Kept apart because settings and targets are stored separately, so storing one does not mean the other is stored.
   const [settingsUnsaved, setSettingsUnsaved] = useState(false)
@@ -367,10 +369,17 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     if (feedbackTarget) {
       if (saved.unsaved[before.owners[feedbackTarget]]) {
         clearCompleteSaveFeedbackTimer()
-        setCompleteSaveFeedback({ target: feedbackTarget, text: SAVE_FEEDBACK.failed, tone: 'error' })
+        setCompleteSaveFeedback({
+          target: feedbackTarget,
+          text: SAVE_FEEDBACK.failed,
+          tone: 'error',
+          unsavedDay: before.owners[feedbackTarget],
+        })
       } else {
         scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
       }
+    } else {
+      setCompleteSaveFeedback((current) => (current?.unsavedDay && !saved.unsaved[current.unsavedDay] ? null : current))
     }
 
     const roll = rollToDay(saved, live, getInProgress(), getTodayDateKey(), loadAllRecords)
