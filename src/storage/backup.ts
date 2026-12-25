@@ -175,7 +175,7 @@ function readBackup(value: unknown): BackupFile {
 
 // Restored trackers multiply and divide ratios by elapsed milliseconds.
 // Ignore roundoff below 12 decimal places only in comparisons, not stored data.
-function comparisonRatio(ratio: number): number {
+export function comparisonRatio(ratio: number): number {
   return Number(ratio.toFixed(12))
 }
 

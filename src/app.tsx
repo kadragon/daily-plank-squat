@@ -21,7 +21,7 @@ import {
   resolveView,
 } from './models/navigation'
 import { TabIcon } from './components/tab-icon'
-import { loadAllRecords, loadWorkoutHistoryRecords, saveRecord } from './storage/daily-record'
+import { DAILY_RECORDS_STORAGE_KEY, loadAllRecords, loadWorkoutHistoryRecords, saveRecord } from './storage/daily-record'
 import { buildHealthPayload, buildShortcutRunUrl } from './integrations/apple-health-shortcut'
 import {
   APP_COPY,
@@ -55,6 +55,9 @@ import {
 } from './state/build-daily-record'
 import {
   createDayLedger,
+  markUnsaved,
+  outdatedExercises,
+  reloadDay,
   rollToDay,
   saveOpenDays,
   setTodayTarget,
@@ -93,7 +96,6 @@ function toRepsResult({ count, target, success, completed }: RepsResult): RepsRe
 
 export default function App({ initialView = 'today', initialPlankState, initialWakeLockNotice }: AppProps) {
   const [goalAlerts] = useState(() => createGoalAlerts(playGoalFeedback))
-  const lastSavedSnapshotRef = useRef('')
 
   const [ledger, setLedger] = useState(() => createDayLedger(loadAllRecords(), getTodayDateKey()))
   const [initial] = useState(() => ledger.slots[ledger.today])
@@ -124,6 +126,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     target: RepsExerciseId
     text: string
     tone: 'info' | 'success' | 'error'
+    /** The day a failed save was for. */
+    unsavedDay?: string
   } | null>(null)
   // Kept apart because settings and targets are stored separately, so storing one does not mean the other is stored.
   const [settingsUnsaved, setSettingsUnsaved] = useState(false)
@@ -277,20 +281,19 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     }
   }
 
-  function rollDay(from: DayLedger): DayRoll | null {
-    const inProgress = {
+  function getInProgress(): Record<ExerciseId, boolean> {
+    return {
       plank: plank.unfinished,
       squat: squat.isSetInProgress(),
       pushup: pushup.isSetInProgress(),
       deadhang: deadhang.unfinished,
       dumbbell: dumbbell.isSetInProgress(),
     }
-    return rollToDay(from, getLiveSlots(), inProgress, getTodayDateKey(), loadAllRecords)
   }
 
   function applyDayRoll({ ledger: next, restart }: DayRoll) {
     commitLedger(next)
-    setHealthExportHint('')
+    if (restart.length > 0) setHealthExportHint('')
     const slots = next.slots[next.today]
     for (const id of restart) {
       goalAlerts.reset(id)
@@ -299,10 +302,34 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     }
   }
 
+  // Storage can become blocked while the app is open. Saving then fails too, and the results are kept for a retry.
+  function loadRecords(): DailyRecord[] {
+    try {
+      return loadAllRecords()
+    } catch {
+      return ledgerRef.current.records
+    }
+  }
+
   const checkDay = useEffectEvent(() => {
-    const roll = rollDay(ledgerRef.current)
+    const from = markUnsaved(ledgerRef.current, touchedRef.current)
+    const roll = rollToDay(from, getLiveSlots(), getInProgress(), getTodayDateKey(), loadRecords)
     if (roll) applyDayRoll(roll)
   })
+
+  const reloadRecords = useEffectEvent(() => {
+    const from = markUnsaved(ledgerRef.current, touchedRef.current)
+    applyDayRoll(reloadDay(from, getLiveSlots(), getInProgress(), getTodayDateKey(), loadRecords))
+  })
+
+  // Another tab stored records: without them this tab would go on from old values and save those again.
+  useEffect(() => {
+    const onStorage = ({ key }: StorageEvent) => {
+      if (key === DAILY_RECORDS_STORAGE_KEY) flushSync(() => reloadRecords())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   // The app can stay open past midnight, often in the background, so the date it opened on goes stale.
   useEffect(() => {
@@ -318,15 +345,12 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   }, [])
 
   function storeRecord(record: DailyRecord): boolean {
-    const snapshotKey = JSON.stringify(record)
-    if (snapshotKey === lastSavedSnapshotRef.current) return true
     try {
       saveRecord(record)
+      return true
     } catch {
       return false
     }
-    lastSavedSnapshotRef.current = snapshotKey
-    return true
   }
 
   const persist = useEffectEvent((reason: PersistReason) => {
@@ -345,23 +369,31 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     const before = ledgerRef.current
     const touched = [...touchedRef.current]
     touchedRef.current.clear()
-    const saved = saveOpenDays(before, getLiveSlots(), touched, storeRecord, loadAllRecords)
+    const live = getLiveSlots()
+    const saved = saveOpenDays(before, live, touched, storeRecord, loadRecords)
 
-    if (!saved.unsaved.includes(saved.today)) setTargetUnsaved(false)
+    if (!saved.unsaved[saved.today]) setTargetUnsaved(false)
     else if (reason === 'settings-target') setTargetUnsaved(true)
 
     if (feedbackTarget) {
-      if (saved.unsaved.includes(before.owners[feedbackTarget])) {
+      if (saved.unsaved[before.owners[feedbackTarget]]) {
         clearCompleteSaveFeedbackTimer()
-        setCompleteSaveFeedback({ target: feedbackTarget, text: SAVE_FEEDBACK.failed, tone: 'error' })
+        setCompleteSaveFeedback({
+          target: feedbackTarget,
+          text: SAVE_FEEDBACK.failed,
+          tone: 'error',
+          unsavedDay: before.owners[feedbackTarget],
+        })
       } else {
         scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
       }
+    } else {
+      setCompleteSaveFeedback((current) => (current?.unsavedDay && !saved.unsaved[current.unsavedDay] ? null : current))
     }
 
-    const roll = rollDay(saved)
+    const roll = rollToDay(saved, live, getInProgress(), getTodayDateKey(), loadRecords)
     if (!roll) {
-      commitLedger(saved)
+      applyDayRoll({ ledger: saved, restart: outdatedExercises(saved, live, getInProgress()) })
       return
     }
     applyDayRoll(roll)
@@ -552,7 +584,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           </div>
           {showLateNotice ? (
             <div className="wake-lock-notice" role="status">
-              {ledger.unsaved.includes(lateNotice.startDay) ? DAY_COPY.startDayNotSaved : DAY_COPY.savedToStartDay(lateNotice.startDay)}
+              {ledger.unsaved[lateNotice.startDay] ? DAY_COPY.startDayNotSaved : DAY_COPY.savedToStartDay(lateNotice.startDay)}
             </div>
           ) : null}
         </main>
