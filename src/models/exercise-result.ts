@@ -23,3 +23,13 @@ export function exerciseResult(record: DailyRecord, id: ExerciseId): ExerciseRes
 export function actualOf(record: DailyRecord, id: ExerciseId): number {
   return exerciseResult(record, id)?.actual ?? 0
 }
+
+export function perExercise<T>(read: (id: ExerciseId) => T): Record<ExerciseId, T> {
+  return {
+    plank: read('plank'),
+    squat: read('squat'),
+    pushup: read('pushup'),
+    deadhang: read('deadhang'),
+    dumbbell: read('dumbbell'),
+  }
+}

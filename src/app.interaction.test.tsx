@@ -829,11 +829,11 @@ test('Every exercise shows its own values, recommendation, setting and title', (
   const plan = planForDate(readStoredRecords(), addDaysToDateKey(getTodayDateKey(), 1))
   const view = render(<App />)
   const exercises = [
-    { label: '플랭크', id: 'plank', title: '플랭크 타이머', actual: '71초', target: '61초', shown: '결과: 71초', next: `${plan.plank_target_sec}초 (+${plan.plank_target_sec - 61}초)` },
-    { label: '스쿼트', id: 'squat', title: '스쿼트 카운터', actual: '32회', target: '22회', shown: '32/ 22', next: `${plan.squat_target_reps}회 (+${plan.squat_target_reps - 22}회)` },
-    { label: '푸시업', id: 'pushup', title: '푸시업 카운터', actual: '23회', target: '13회', shown: '23/ 13', next: `${plan.pushup_target_reps}회 (+${plan.pushup_target_reps - 13}회)` },
-    { label: '데드행', id: 'deadhang', title: '데드행 타이머', actual: '44초', target: '34초', shown: '결과: 44초', next: `${plan.deadhang_target_sec}초 (+${plan.deadhang_target_sec - 34}초)` },
-    { label: '덤벨 컬', id: 'dumbbell', title: '덤벨 컬 카운터', actual: '25회', target: '15회', shown: '25/ 15', next: `${plan.dumbbell_target_reps}회 (+${plan.dumbbell_target_reps - 15}회)` },
+    { label: '플랭크', id: 'plank', title: '플랭크 타이머', actual: '71초', target: '61초', shown: '결과: 71초', next: `${plan.exercises.plank.target}초 (+${plan.exercises.plank.target - 61}초)` },
+    { label: '스쿼트', id: 'squat', title: '스쿼트 카운터', actual: '32회', target: '22회', shown: '32/ 22', next: `${plan.exercises.squat.target}회 (+${plan.exercises.squat.target - 22}회)` },
+    { label: '푸시업', id: 'pushup', title: '푸시업 카운터', actual: '23회', target: '13회', shown: '23/ 13', next: `${plan.exercises.pushup.target}회 (+${plan.exercises.pushup.target - 13}회)` },
+    { label: '데드행', id: 'deadhang', title: '데드행 타이머', actual: '44초', target: '34초', shown: '결과: 44초', next: `${plan.exercises.deadhang.target}초 (+${plan.exercises.deadhang.target - 34}초)` },
+    { label: '덤벨 컬', id: 'dumbbell', title: '덤벨 컬 카운터', actual: '25회', target: '15회', shown: '25/ 15', next: `${plan.exercises.dumbbell.target}회 (+${plan.exercises.dumbbell.target - 15}회)` },
   ] as const
 
   for (const { label, title, actual, target, shown, next } of exercises) {
@@ -1517,7 +1517,7 @@ describe('App left open past midnight', () => {
     setClock(NEXT_DAY, '08:00')
     returnToApp()
 
-    const planned = planForDate([firstDay], NEXT_DAY).squat_target_reps
+    const planned = planForDate([firstDay], NEXT_DAY).exercises.squat.target
     expect(view.getByRole('button', { name: `완료 횟수 0회, 목표 ${planned}회. 눌러서 직접 입력` })).toBeTruthy()
     expect(readStoredRecords()).toEqual([firstDay])
 
@@ -1536,11 +1536,11 @@ describe('App left open past midnight', () => {
 
     const plan = planForDate(readStoredRecords(), NEXT_DAY)
     expect(Array.from(view.container.querySelectorAll('.exercise-card'), (card) => card.getAttribute('aria-label'))).toEqual([
-      `플랭크 열기, 0초 / ${plan.plank_target_sec}초`,
-      `스쿼트 열기, 0회 / ${plan.squat_target_reps}회`,
-      `푸시업 열기, 0회 / ${plan.pushup_target_reps}회`,
-      `데드행 열기, 0초 / ${plan.deadhang_target_sec}초`,
-      `덤벨 컬 열기, 0회 / ${plan.dumbbell_target_reps}회`,
+      `플랭크 열기, 0초 / ${plan.exercises.plank.target}초`,
+      `스쿼트 열기, 0회 / ${plan.exercises.squat.target}회`,
+      `푸시업 열기, 0회 / ${plan.exercises.pushup.target}회`,
+      `데드행 열기, 0초 / ${plan.exercises.deadhang.target}초`,
+      `덤벨 컬 열기, 0회 / ${plan.exercises.dumbbell.target}회`,
     ])
   })
 

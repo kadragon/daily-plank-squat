@@ -1,3 +1,5 @@
+import type { ExerciseId } from './storage/settings'
+
 // Plank State Machine
 export type PlankState = 'IDLE' | 'COUNTDOWN' | 'RUNNING' | 'PAUSED' | 'COMPLETED' | 'CANCELLED'
 export type PlankEvent = 'start' | 'countdown' | 'countdown_done' | 'pause' | 'resume' | 'complete' | 'cancel'
@@ -81,20 +83,11 @@ export interface FatigueParams {
   gender: Gender
 }
 
-export interface BaseTargets {
-  base_P: number
-  base_S: number
-  base_U: number
-  base_D: number
-  base_DB: number
-}
+/** The targets of a first day. */
+export type BaseTargets = Record<ExerciseId, number>
 
 export interface FatigueSnapshot {
-  F_P: number
-  F_S: number
-  F_U: number
-  F_D: number
-  F_DB: number
+  byExercise: Record<ExerciseId, number>
   F_total_raw: number
   F_total_adj: number
   fatigue: number
@@ -114,24 +107,15 @@ export type RecommendationReason =
 
 export type DayType = 'training' | 'recovery'
 
+/** The target is in seconds for a timed exercise and in repetitions for the others. */
+export interface ExercisePlan {
+  target: number
+  reason: RecommendationReason
+}
+
 export interface TomorrowPlan {
-  plank_target_sec: number
-  squat_target_reps: number
-  pushup_target_reps: number
-  deadhang_target_sec: number
-  dumbbell_target_reps: number
-  plank_reason: RecommendationReason
-  squat_reason: RecommendationReason
-  pushup_reason: RecommendationReason
-  deadhang_reason: RecommendationReason
-  dumbbell_reason: RecommendationReason
+  exercises: Record<ExerciseId, ExercisePlan>
   fatigue: number
-  F_P: number
-  F_S: number
-  F_U: number
-  F_D: number
-  F_DB: number
-  F_total_raw: number
   overload_warning: boolean
   day_type: DayType
 }

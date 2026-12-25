@@ -379,10 +379,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       const shown = stored
         ? { actual: stored[id].actual_sec, target: stored[id].target_sec, success: stored[id].success, finished: stored[id].actual_sec > 0 }
         : { actual: result.actualSec, target, success: result.success, finished: logged }
-      return { ...shown, tomorrowTarget: tomorrowPlan[`${id}_target_sec`], format: formatSeconds }
+      return { ...shown, tomorrowTarget: tomorrowPlan.exercises[id].target, format: formatSeconds }
     }
     const { count, target, success, completed } = stored ? stored[id] : reps[id]
-    return { actual: count, target, success, finished: completed, tomorrowTarget: tomorrowPlan[`${id}_target_reps`], format: formatReps }
+    return { actual: count, target, success, finished: completed, tomorrowTarget: tomorrowPlan.exercises[id].target, format: formatReps }
   }
 
   const showLateNotice = lateNotice !== null && lateNotice.id === view && getProgress(lateNotice.id).actual === 0
@@ -414,8 +414,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           targetSec={exercise.target}
           state={exercise.state}
           countdownMs={exercise.countdownMs}
-          tomorrowTargetSec={tomorrowPlan[`${id}_target_sec`]}
-          recommendationReasonText={getRecommendationReasonText(tomorrowPlan[`${id}_reason`], id)}
+          tomorrowTargetSec={tomorrowPlan.exercises[id].target}
+          recommendationReasonText={getRecommendationReasonText(tomorrowPlan.exercises[id].reason, id)}
           keptResultSec={exercise.earlierResultKept ? exercise.result.actualSec : null}
           startDisabled={isOtherTimerActive(id)}
           onStart={() => startTimer(id)}
@@ -441,8 +441,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
         count={exercise.count}
         targetReps={exercise.target}
         showRecommendation={exercise.completed && !isLate(id)}
-        tomorrowTargetReps={tomorrowPlan[`${id}_target_reps`]}
-        recommendationReasonText={getRecommendationReasonText(tomorrowPlan[`${id}_reason`], id)}
+        tomorrowTargetReps={tomorrowPlan.exercises[id].target}
+        recommendationReasonText={getRecommendationReasonText(tomorrowPlan.exercises[id].reason, id)}
         saveFeedbackText={ownFeedback?.text}
         saveFeedbackTone={ownFeedback?.tone}
         onDoneRepsChange={exercise.handleDoneRepsChange}
