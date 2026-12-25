@@ -45,8 +45,8 @@ test('RepsCounter shows recommendation when showRecommendation=true', () => {
       exerciseName="푸시업"
       count={0}
       showRecommendation={true}
+      targetReps={20}
       tomorrowTargetReps={21}
-      tomorrowDeltaReps={1}
       recommendationReasonText="목표 달성으로 기본 증량"
     />,
   )

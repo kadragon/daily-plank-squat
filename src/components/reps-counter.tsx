@@ -13,7 +13,6 @@ interface RepsCounterProps {
   targetReps?: number
   showRecommendation?: boolean
   tomorrowTargetReps?: number
-  tomorrowDeltaReps?: number
   recommendationReasonText?: string
   saveFeedbackText?: string
   saveFeedbackTone?: 'info' | 'success' | 'error'
@@ -33,7 +32,6 @@ export default function RepsCounter({
   targetReps = 0,
   showRecommendation = false,
   tomorrowTargetReps = 0,
-  tomorrowDeltaReps = 0,
   recommendationReasonText = '',
   saveFeedbackText = '',
   saveFeedbackTone = 'info',
@@ -167,7 +165,7 @@ export default function RepsCounter({
         ? (
           <div className="recommendation-note">
             <div className="recommendation-note__target">
-              {formatTomorrowRecommendation(tomorrowTargetReps, tomorrowDeltaReps, formatReps)}
+              {formatTomorrowRecommendation(tomorrowTargetReps, targetReps, formatReps)}
             </div>
             <div className="recommendation-note__reason">{recommendationReasonText}</div>
           </div>

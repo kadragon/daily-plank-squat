@@ -112,7 +112,7 @@ test('PlankTimer disables Start button when startDisabled=true', () => {
 
 test('PlankTimer hides recommendation when state is IDLE', () => {
   const html = renderToStaticMarkup(
-    <PlankTimer state="IDLE" tomorrowTargetSec={63} tomorrowDeltaSec={3} recommendationReasonText="목표 달성으로 기본 증량" />,
+    <PlankTimer state="IDLE" tomorrowTargetSec={63} targetSec={60} recommendationReasonText="목표 달성으로 기본 증량" />,
   )
 
   expect(html).not.toContain('recommendation-note')
@@ -120,7 +120,7 @@ test('PlankTimer hides recommendation when state is IDLE', () => {
 
 test('PlankTimer shows recommendation when state is COMPLETED', () => {
   const html = renderToStaticMarkup(
-    <PlankTimer state="COMPLETED" tomorrowTargetSec={63} tomorrowDeltaSec={3} recommendationReasonText="목표 달성으로 기본 증량" />,
+    <PlankTimer state="COMPLETED" tomorrowTargetSec={63} targetSec={60} recommendationReasonText="목표 달성으로 기본 증량" />,
   )
 
   expect(html).toContain('내일 추천: 63초 (+3초)')
@@ -129,7 +129,7 @@ test('PlankTimer shows recommendation when state is COMPLETED', () => {
 
 test('PlankTimer shows recommendation when state is CANCELLED', () => {
   const html = renderToStaticMarkup(
-    <PlankTimer state="CANCELLED" tomorrowTargetSec={63} tomorrowDeltaSec={3} recommendationReasonText="목표 달성으로 기본 증량" />,
+    <PlankTimer state="CANCELLED" tomorrowTargetSec={63} targetSec={60} recommendationReasonText="목표 달성으로 기본 증량" />,
   )
 
   expect(html).toContain('recommendation-note')

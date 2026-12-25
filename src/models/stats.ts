@@ -1,28 +1,17 @@
+import type { ExerciseId } from '../storage/settings'
 import type { DailyRecord } from '../types'
 import { addDaysToDateKey, getTodayDateKey, isValidDateKey } from '../utils/date-key'
+import { actualOf } from './exercise-result'
 
 export type StatsRange = 'all' | '7d' | '30d'
 
 // Upper bound on expanded days, so a stray ancient date cannot blow up the chart.
 export const MAX_SERIES_DAYS = 3650
 
-export interface WorkoutTotals {
-  plankActualSec: number
-  squatActualReps: number
-  pushupActualReps: number
-  deadhangActualSec: number
-  dumbbellActualReps: number
-}
-
-// Values are null on calendar days without a stored record ("no record"),
-// which is not the same as a recorded 0.
 export interface DailyStatsPoint {
   date: string
-  plankActualSec: number | null
-  squatActualReps: number | null
-  pushupActualReps: number | null
-  deadhangActualSec: number | null
-  dumbbellActualReps: number | null
+  /** Null on a calendar day without a stored record, which is not the same as a recorded 0. */
+  actuals: Record<ExerciseId, number> | null
 }
 
 function toSortedRecords(records: DailyRecord[]): DailyRecord[] {
@@ -42,50 +31,23 @@ export function filterRecordsByRange(
   return sorted.filter((record) => record.date >= lowerBound && record.date <= todayDateKey)
 }
 
-export function computeWorkoutTotals(records: DailyRecord[]): WorkoutTotals {
-  return records.reduce(
-    (totals, record) => ({
-      plankActualSec: totals.plankActualSec + record.plank.actual_sec,
-      squatActualReps: totals.squatActualReps + record.squat.actual_reps,
-      pushupActualReps: totals.pushupActualReps + record.pushup.actual_reps,
-      deadhangActualSec: totals.deadhangActualSec + record.deadhang.actual_sec,
-      dumbbellActualReps: totals.dumbbellActualReps + (record.dumbbell?.actual_reps ?? 0),
-    }),
-    {
-      plankActualSec: 0,
-      squatActualReps: 0,
-      pushupActualReps: 0,
-      deadhangActualSec: 0,
-      dumbbellActualReps: 0,
-    },
-  )
+function perExercise(read: (id: ExerciseId) => number): Record<ExerciseId, number> {
+  return {
+    plank: read('plank'),
+    squat: read('squat'),
+    pushup: read('pushup'),
+    deadhang: read('deadhang'),
+    dumbbell: read('dumbbell'),
+  }
+}
+
+export function computeWorkoutTotals(records: DailyRecord[]): Record<ExerciseId, number> {
+  return perExercise((id) => records.reduce((total, record) => total + actualOf(record, id), 0))
 }
 
 function rangeStartDateKey(range: Exclude<StatsRange, 'all'>, todayDateKey: string): string {
   const days = range === '7d' ? 7 : 30
   return addDaysToDateKey(todayDateKey, -(days - 1))
-}
-
-function emptyPoint(date: string): DailyStatsPoint {
-  return {
-    date,
-    plankActualSec: null,
-    squatActualReps: null,
-    pushupActualReps: null,
-    deadhangActualSec: null,
-    dumbbellActualReps: null,
-  }
-}
-
-function toPoint(record: DailyRecord): DailyStatsPoint {
-  return {
-    date: record.date,
-    plankActualSec: record.plank.actual_sec,
-    squatActualReps: record.squat.actual_reps,
-    pushupActualReps: record.pushup.actual_reps,
-    deadhangActualSec: record.deadhang.actual_sec,
-    dumbbellActualReps: record.dumbbell?.actual_reps ?? 0,
-  }
 }
 
 /**
@@ -113,7 +75,7 @@ export function buildDailyStatsSeries(
   const series: DailyStatsPoint[] = []
   for (let date = start; date <= end; date = addDaysToDateKey(date, 1)) {
     const record = byDate.get(date)
-    series.push(record ? toPoint(record) : emptyPoint(date))
+    series.push({ date, actuals: record ? perExercise((id) => actualOf(record, id)) : null })
   }
   return series
 }

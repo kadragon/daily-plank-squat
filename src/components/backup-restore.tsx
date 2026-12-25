@@ -12,7 +12,9 @@ import {
   type RestorePreview,
   serializeBackup,
 } from '../storage/backup'
-import { BACKUP_COPY, DAY_TYPE_LABEL, EXERCISE_LABEL, HISTORY_COPY, REPS_UNIT, SECONDS_UNIT } from '../locales/ko'
+import { BACKUP_COPY, DAY_TYPE_LABEL, EXERCISE_LABEL, HISTORY_COPY, formatExerciseValue } from '../locales/ko'
+import { exerciseResult } from '../models/exercise-result'
+import type { ExerciseId } from '../storage/settings'
 import type { DailyRecord } from '../types'
 
 interface BackupRestoreProps {
@@ -43,42 +45,26 @@ function yesNo(value: boolean): string {
   return value ? BACKUP_COPY.yes : BACKUP_COPY.no
 }
 
-interface ExerciseResult {
-  actual: number
-  target: number
-  success: boolean
-}
-
-function exerciseParts(name: string, unit: string, result: ExerciseResult | null): string[] {
+function exerciseParts(record: DailyRecord, id: ExerciseId): string[] {
+  const name = EXERCISE_LABEL[id]
+  const result = exerciseResult(record, id)
   if (!result) return [BACKUP_COPY.none(name)]
   return [
-    BACKUP_COPY.actual(name, `${result.actual}${unit}`),
-    result.target > 0 ? BACKUP_COPY.target(name, `${result.target}${unit}`) : HISTORY_COPY.entry(name, HISTORY_COPY.unknownGoal),
+    BACKUP_COPY.actual(name, formatExerciseValue(id, result.actual)),
+    result.target > 0 ? BACKUP_COPY.target(name, formatExerciseValue(id, result.target)) : HISTORY_COPY.entry(name, HISTORY_COPY.unknownGoal),
     BACKUP_COPY.success(name, yesNo(result.success)),
   ]
 }
 
 // The leading three parts are the main summary; the rest cover the other stored, non-derived fields except how a timed run went (differingRunParts).
 function recordParts(record: DailyRecord): string[] {
-  const reps = (r: { target_reps: number, actual_reps: number, success: boolean }) =>
-    ({ actual: r.actual_reps, target: r.target_reps, success: r.success })
-  const secs = (r: { target_sec: number, actual_sec: number, success: boolean }) =>
-    ({ actual: r.actual_sec, target: r.target_sec, success: r.success })
-  const [plank, ...plankRest] = exerciseParts(EXERCISE_LABEL.plank, SECONDS_UNIT, secs(record.plank))
-  const [squat, ...squatRest] = exerciseParts(EXERCISE_LABEL.squat, REPS_UNIT, reps(record.squat))
-  const [pushup, ...pushupRest] = exerciseParts(EXERCISE_LABEL.pushup, REPS_UNIT, reps(record.pushup))
+  const main = (['plank', 'squat', 'pushup'] as const).map((id) => exerciseParts(record, id))
   return [
-    plank,
-    squat,
-    pushup,
-    ...plankRest,
-    ...squatRest,
-    ...pushupRest,
-    ...exerciseParts(EXERCISE_LABEL.deadhang, SECONDS_UNIT, secs(record.deadhang)),
-    ...exerciseParts(EXERCISE_LABEL.dumbbell, REPS_UNIT, record.dumbbell && reps(record.dumbbell)),
-    BACKUP_COPY.done(EXERCISE_LABEL.squat, yesNo(record.squat_completed)),
-    BACKUP_COPY.done(EXERCISE_LABEL.pushup, yesNo(record.pushup_completed)),
-    BACKUP_COPY.done(EXERCISE_LABEL.dumbbell, yesNo(record.dumbbell_completed)),
+    ...main.map(([actual]) => actual),
+    ...main.flatMap(([, ...rest]) => rest),
+    ...exerciseParts(record, 'deadhang'),
+    ...exerciseParts(record, 'dumbbell'),
+    ...(['squat', 'pushup', 'dumbbell'] as const).map((id) => BACKUP_COPY.done(EXERCISE_LABEL[id], yesNo(record[`${id}_completed`]))),
     BACKUP_COPY.dayType(DAY_TYPE_LABEL[record.day_type ?? 'training']),
     BACKUP_COPY.flagged(yesNo(record.flag_suspicious)),
   ]

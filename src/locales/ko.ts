@@ -1,6 +1,5 @@
+import { isTimedExercise, type ExerciseId } from '../storage/settings'
 import type { DayType, RecommendationReason } from '../types'
-
-type RecommendationExercise = 'plank' | 'squat' | 'pushup' | 'deadhang' | 'dumbbell'
 
 const RECOMMENDATION_REASON_TEXT: Record<RecommendationReason, string> = {
   failure_streak: '최근 3일 미달성으로 회복을 위해 감량',
@@ -37,7 +36,7 @@ const DEADHANG_REASON_TEXT: Partial<Record<RecommendationReason, string>> = {
 
 export function getRecommendationReasonText(
   reason: RecommendationReason,
-  exercise: RecommendationExercise = 'plank',
+  exercise: ExerciseId = 'plank',
 ): string {
   if (exercise === 'deadhang') {
     return DEADHANG_REASON_TEXT[reason] ?? RECOMMENDATION_REASON_TEXT[reason]
@@ -45,7 +44,7 @@ export function getRecommendationReasonText(
   return RECOMMENDATION_REASON_TEXT[reason]
 }
 
-export const EXERCISE_LABEL: Record<RecommendationExercise, string> = {
+export const EXERCISE_LABEL: Record<ExerciseId, string> = {
   plank: '플랭크',
   squat: '스쿼트',
   pushup: '푸시업',
@@ -70,12 +69,20 @@ export function formatReps(value: number): string {
   return `${value}${REPS_UNIT}`
 }
 
+export function exerciseUnit(id: ExerciseId): string {
+  return isTimedExercise(id) ? SECONDS_UNIT : REPS_UNIT
+}
+
+export function formatExerciseValue(id: ExerciseId, value: number): string {
+  return `${value}${exerciseUnit(id)}`
+}
+
 function formatSigned(delta: number, format: (value: number) => string): string {
   return `${delta > 0 ? '+' : ''}${format(delta)}`
 }
 
-export function formatTomorrowRecommendation(target: number, delta: number, format: (value: number) => string): string {
-  return `내일 추천: ${format(target)} (${formatSigned(delta, format)})`
+export function formatTomorrowRecommendation(tomorrowTarget: number, target: number, format: (value: number) => string): string {
+  return `내일 추천: ${format(tomorrowTarget)} (${formatSigned(tomorrowTarget - target, format)})`
 }
 
 export const APP_COPY = {
