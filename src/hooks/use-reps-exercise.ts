@@ -27,7 +27,7 @@ export interface UseRepsExerciseReturn {
   /** Tells whether a count is being typed; until it is applied it is not part of the set yet. */
   handleEditing: (editing: boolean) => void
   isSetInProgress: () => boolean
-  /** Discards the live values and starts over from the given ones, as if the app had just opened. */
+  /** Replaces the live values with the given ones. */
   restart: (from: RepsResult) => void
 }
 
@@ -90,13 +90,13 @@ export function useRepsExercise({
 
   const restart = useCallback((from: RepsResult) => {
     countRef.current = from.count
-    lastActivityAtRef.current = null
-    editingAtRef.current = null
+    // Another tab finished the set. Otherwise a set in progress goes on, with the values another tab stored.
+    if (from.completed && !completed) lastActivityAtRef.current = null
     setCount(from.count)
     setTarget(from.target)
     setSuccess(from.success)
     setCompleted(from.completed)
-  }, [])
+  }, [completed])
 
   return {
     count,

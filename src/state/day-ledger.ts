@@ -72,10 +72,12 @@ function sameValues(a: DaySlots, b: DaySlots, id: ExerciseId): boolean {
     return a[id].count === b[id].count && a[id].target === b[id].target
       && a[id].success === b[id].success && a[id].completed === b[id].completed
   }
+  if (a[id].actual_sec !== b[id].actual_sec || a[id].target_sec !== b[id].target_sec) return false
   // A run cancelled within its first second is logged live, but opens as not started.
-  const cancelled = (slots: DaySlots) => slots[id].actual_sec > 0 && slots[id].cancelled
-  return a[id].actual_sec === b[id].actual_sec && a[id].target_sec === b[id].target_sec
-    && a[id].success === b[id].success && cancelled(a) === cancelled(b)
+  if (a[id].actual_sec === 0) return true
+  return a[id].success === b[id].success && a[id].cancelled === b[id].cancelled
+    // The live ratio is computed back from a duration, so it can differ from the stored one by a rounding error.
+    && Math.abs(a[id].inactive_time_ratio - b[id].inactive_time_ratio) < 1e-6
 }
 
 /** Exercises of today that show other values than the ledger holds, because another window saved newer ones. */
@@ -152,7 +154,13 @@ export function saveOpenDays(
   let records = ledger.records
 
   function write(date: string) {
-    slots[date] = mergedSlots(pending, date, live, loadRecords())
+    try {
+      slots[date] = mergedSlots(pending, date, live, loadRecords())
+    } catch {
+      // Storage can become blocked while the app is open; the day stays unsaved.
+      slots[date] = slotsForDay(ledger, date, live)
+      return
+    }
     const built = buildDailyRecord({ today: date, records, ...slots[date] })
     if (!save(built.record)) return
     records = built.records

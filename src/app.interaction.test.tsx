@@ -970,6 +970,37 @@ describe('App open in two tabs', () => {
     expect(record?.dumbbell?.actual_reps).toBe(1)
   })
 
+  test('A result is reported and kept when the browser blocks storage after the app opened', () => {
+    const tab = openTab('squat')
+    const { getItem } = happyWindow.localStorage
+    const block = () => { throw new Error('storage blocked') }
+    Object.defineProperty(happyWindow.localStorage, 'getItem', { configurable: true, value: block })
+    try {
+      withFailingStorage(() => fireEvent.click(tab.getByRole('button', { name: '스쿼트 완료' })))
+    } finally {
+      Object.defineProperty(happyWindow.localStorage, 'getItem', { configurable: true, value: getItem })
+    }
+    expect(tab.getByText(SAVE_FAILED)).toBeTruthy()
+
+    fireEvent.click(tab.getByRole('button', { name: '푸시업' }))
+    fireEvent.click(tab.getByRole('button', { name: '1회 추가' }))
+    expect(readStoredRecords()[0]?.squat_completed).toBe(true)
+  })
+
+  test('A target change keeps how much of a hold another tab stored was spent in the background', () => {
+    const hold = { target_sec: 60, actual_sec: 60, success: true, cancelled: false }
+    seedTodayRecord({ plank: { ...hold, inactive_time_ratio: 0.1 }, deadhang: { target_sec: 30, actual_sec: 0, success: false } })
+    const tab = openTab('settings')
+    seedTodayRecord({ plank: { ...hold, inactive_time_ratio: 0.8 }, deadhang: { target_sec: 30, actual_sec: 0, success: false } })
+    announceSave()
+
+    setNumberInputValue(tab.container.querySelector('#settings-target-plank') as Element, '50')
+
+    expect(readStoredRecords()[0]?.plank.target_sec).toBe(50)
+    expect(readStoredRecords()[0]?.plank.inactive_time_ratio).toBeCloseTo(0.8)
+    expect(readStoredRecords()[0]?.flag_suspicious).toBe(true)
+  })
+
   test('A running timer goes on when another tab saves', () => {
     happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
     const first = openTab('plank')
@@ -1675,6 +1706,22 @@ describe('App left open past midnight', () => {
 
     expect(storedRecord(FIRST_DAY)).toEqual(firstDay)
     expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(8)
+  })
+
+  test.each([
+    ['its target changed', { squat: { target_reps: 24, actual_reps: 5, success: false } }, FIRST_DAY, 6],
+    ['it completed', { squat: { target_reps: 20, actual_reps: 20, success: true }, squat_completed: true }, NEXT_DAY, 1],
+  ])('A set in progress at midnight goes on by whether another tab said %s', (_name, change, day, count) => {
+    const view = render(<App initialView="squat" />)
+    tap(view.getByRole('button', { name: '5회 추가' }))
+    happyWindow.localStorage.setItem('daily-records', JSON.stringify([{ ...storedRecord(FIRST_DAY), ...change }]))
+    fireEvent(window, Object.assign(new Event('storage'), { key: 'daily-records' }))
+
+    setClock(NEXT_DAY, '00:01')
+    returnToApp()
+    tap(view.getByRole('button', { name: '1회 추가' }))
+
+    expect(storedRecord(day).squat.actual_reps).toBe(count)
   })
 
   test('Finishing an overnight hold keeps what another window saved for today', async () => {
