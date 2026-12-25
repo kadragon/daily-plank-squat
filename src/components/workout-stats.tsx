@@ -249,8 +249,10 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
   const filtered = useMemo(() => filterRecordsByRange(records, range), [records, range])
   const totals = useMemo(() => computeWorkoutTotals(filtered), [filtered])
   const series = useMemo(() => buildDailyStatsSeries(records, range), [records, range])
+  const hasRecords = useMemo(() => buildDailyStatsSeries(records, 'all').length > 0, [records])
+  const hasRecordsInRange = series.some((point) => point.actuals !== null)
 
-  if (!series.some((point) => point.actuals !== null)) {
+  if (!hasRecords) {
     return (
       <div className="workout-stats">
         <h2>{STATS_COPY.title}</h2>
@@ -286,24 +288,29 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
         </button>
       </div>
 
-      <section className="workout-stats__totals">
-        {ALL_EXERCISES.map((id) => (
-          <div className="workout-stats__total-card" key={id}>
-            <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL[id])}</span>
-            <span className="workout-stats__total-value">{isTimedExercise(id) ? formatSeconds(totals[id]) : totals[id]}</span>
-          </div>
-        ))}
-      </section>
-
-      {ALL_EXERCISES.map((id) => (
-        <ExerciseChart
-          key={id}
-          id={id}
-          title={EXERCISE_LABEL[id]}
-          unit={exerciseUnit(id)}
-          series={series.map(({ date, actuals }) => ({ date, value: actuals && actuals[id] }))}
-        />
-      ))}
+      {hasRecordsInRange ? (
+        <>
+          <section className="workout-stats__totals">
+            {ALL_EXERCISES.map((id) => (
+              <div className="workout-stats__total-card" key={id}>
+                <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL[id])}</span>
+                <span className="workout-stats__total-value">{isTimedExercise(id) ? formatSeconds(totals[id]) : totals[id]}</span>
+              </div>
+            ))}
+          </section>
+          {ALL_EXERCISES.map((id) => (
+            <ExerciseChart
+              key={id}
+              id={id}
+              title={EXERCISE_LABEL[id]}
+              unit={exerciseUnit(id)}
+              series={series.map(({ date, actuals }) => ({ date, value: actuals && actuals[id] }))}
+            />
+          ))}
+        </>
+      ) : (
+        <p className="workout-stats__empty">{STATS_COPY.emptyRange}</p>
+      )}
     </div>
   )
 }

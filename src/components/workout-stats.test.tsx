@@ -61,6 +61,7 @@ test('WorkoutStats shows empty message when no records exist', () => {
   const html = renderToStaticMarkup(<WorkoutStats records={[]} />)
 
   expect(html).toContain('아직 기록이 없습니다. 운동을 완료하면 통계가 표시됩니다.')
+  expect(html).not.toContain('<button')
 })
 
 test('WorkoutStats shows all/7d/30d range filters', () => {

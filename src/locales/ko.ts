@@ -183,6 +183,7 @@ export const HISTORY_COPY = {
 export const STATS_COPY = {
   title: '운동 통계',
   empty: '아직 기록이 없습니다. 운동을 완료하면 통계가 표시됩니다.',
+  emptyRange: '이 기간에는 기록이 없습니다.',
   rangeAll: '전체',
   range7d: '7일',
   range30d: '30일',
