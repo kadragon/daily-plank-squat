@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { buildDailyStatsSeries, computeWorkoutTotals, filterRecordsByRange, type StatsRange } from '../models/stats'
-import { EXERCISE_LABEL, REPS_UNIT, SECONDS_UNIT, STATS_COPY, formatSeconds } from '../locales/ko'
+import { EXERCISE_LABEL, STATS_COPY, exerciseUnit, formatSeconds } from '../locales/ko'
+import { ALL_EXERCISES, isTimedExercise } from '../storage/settings'
 import type { DailyRecord } from '../types'
 
 interface WorkoutStatsProps {
@@ -249,8 +250,7 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
   const totals = useMemo(() => computeWorkoutTotals(filtered), [filtered])
   const series = useMemo(() => buildDailyStatsSeries(records, range), [records, range])
 
-  // A missing day is null for every exercise, so plank tells whether any day was recorded.
-  if (!series.some((point) => point.plankActualSec !== null)) {
+  if (!series.some((point) => point.actuals !== null)) {
     return (
       <div className="workout-stats">
         <h2>{STATS_COPY.title}</h2>
@@ -287,58 +287,23 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
       </div>
 
       <section className="workout-stats__totals">
-        <div className="workout-stats__total-card">
-          <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL.plank)}</span>
-          <span className="workout-stats__total-value">{formatSeconds(totals.plankActualSec)}</span>
-        </div>
-        <div className="workout-stats__total-card">
-          <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL.squat)}</span>
-          <span className="workout-stats__total-value">{totals.squatActualReps}</span>
-        </div>
-        <div className="workout-stats__total-card">
-          <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL.pushup)}</span>
-          <span className="workout-stats__total-value">{totals.pushupActualReps}</span>
-        </div>
-        <div className="workout-stats__total-card">
-          <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL.deadhang)}</span>
-          <span className="workout-stats__total-value">{formatSeconds(totals.deadhangActualSec)}</span>
-        </div>
-        <div className="workout-stats__total-card">
-          <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL.dumbbell)}</span>
-          <span className="workout-stats__total-value">{totals.dumbbellActualReps}</span>
-        </div>
+        {ALL_EXERCISES.map((id) => (
+          <div className="workout-stats__total-card" key={id}>
+            <span className="workout-stats__total-label">{STATS_COPY.total(EXERCISE_LABEL[id])}</span>
+            <span className="workout-stats__total-value">{isTimedExercise(id) ? formatSeconds(totals[id]) : totals[id]}</span>
+          </div>
+        ))}
       </section>
 
-      <ExerciseChart
-        id="plank"
-        title={EXERCISE_LABEL.plank}
-        unit={SECONDS_UNIT}
-        series={series.map((point) => ({ date: point.date, value: point.plankActualSec }))}
-      />
-      <ExerciseChart
-        id="squat"
-        title={EXERCISE_LABEL.squat}
-        unit={REPS_UNIT}
-        series={series.map((point) => ({ date: point.date, value: point.squatActualReps }))}
-      />
-      <ExerciseChart
-        id="pushup"
-        title={EXERCISE_LABEL.pushup}
-        unit={REPS_UNIT}
-        series={series.map((point) => ({ date: point.date, value: point.pushupActualReps }))}
-      />
-      <ExerciseChart
-        id="deadhang"
-        title={EXERCISE_LABEL.deadhang}
-        unit={SECONDS_UNIT}
-        series={series.map((point) => ({ date: point.date, value: point.deadhangActualSec }))}
-      />
-      <ExerciseChart
-        id="dumbbell"
-        title={EXERCISE_LABEL.dumbbell}
-        unit={REPS_UNIT}
-        series={series.map((point) => ({ date: point.date, value: point.dumbbellActualReps }))}
-      />
+      {ALL_EXERCISES.map((id) => (
+        <ExerciseChart
+          key={id}
+          id={id}
+          title={EXERCISE_LABEL[id]}
+          unit={exerciseUnit(id)}
+          series={series.map(({ date, actuals }) => ({ date, value: actuals && actuals[id] }))}
+        />
+      ))}
     </div>
   )
 }

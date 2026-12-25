@@ -71,11 +71,11 @@ test('computeWorkoutTotals sums plank seconds and reps per exercise', () => {
   ])
 
   expect(totals).toEqual({
-    plankActualSec: 180,
-    squatActualReps: 57,
-    pushupActualReps: 43,
-    deadhangActualSec: 90,
-    dumbbellActualReps: 30,
+    plank: 180,
+    squat: 57,
+    pushup: 43,
+    deadhang: 90,
+    dumbbell: 30,
   })
 })
 
@@ -89,27 +89,15 @@ test('buildDailyStatsSeries returns date-sorted daily values', () => {
   expect(series).toEqual([
     {
       date: '2026-02-18',
-      plankActualSec: 45,
-      squatActualReps: 12,
-      pushupActualReps: 8,
-      deadhangActualSec: 30,
-      dumbbellActualReps: 10,
+      actuals: { plank: 45, squat: 12, pushup: 8, deadhang: 30, dumbbell: 10 },
     },
     {
       date: '2026-02-19',
-      plankActualSec: 60,
-      squatActualReps: 20,
-      pushupActualReps: 15,
-      deadhangActualSec: 30,
-      dumbbellActualReps: 10,
+      actuals: { plank: 60, squat: 20, pushup: 15, deadhang: 30, dumbbell: 10 },
     },
     {
       date: '2026-02-20',
-      plankActualSec: 75,
-      squatActualReps: 25,
-      pushupActualReps: 20,
-      deadhangActualSec: 30,
-      dumbbellActualReps: 10,
+      actuals: { plank: 75, squat: 25, pushup: 20, deadhang: 30, dumbbell: 10 },
     },
   ])
 })
@@ -128,18 +116,11 @@ test('buildDailyStatsSeries expands missing days as null and keeps totals', () =
     '2026-02-03',
     '2026-02-04',
   ])
-  expect(series.map((point) => point.plankActualSec)).toEqual([60, null, null, 70])
-  expect(series[1]).toEqual({
-    date: '2026-02-02',
-    plankActualSec: null,
-    squatActualReps: null,
-    pushupActualReps: null,
-    deadhangActualSec: null,
-    dumbbellActualReps: null,
-  })
+  expect(series.map((point) => point.actuals?.plank ?? null)).toEqual([60, null, null, 70])
+  expect(series[1]).toEqual({ date: '2026-02-02', actuals: null })
   // A recorded 0 stays 0 and is distinct from a missing day.
-  expect(series[3].pushupActualReps).toBe(0)
-  expect(computeWorkoutTotals(records).plankActualSec).toBe(130)
+  expect(series[3].actuals?.pushup).toBe(0)
+  expect(computeWorkoutTotals(records).plank).toBe(130)
 })
 
 test('buildDailyStatsSeries spans every day of the 7d range ending today', () => {
@@ -158,7 +139,7 @@ test('buildDailyStatsSeries spans every day of the 7d range ending today', () =>
     '2026-02-19',
     '2026-02-20',
   ])
-  expect(series.map((point) => point.squatActualReps)).toEqual([null, null, 21, null, null, null, null])
+  expect(series.map((point) => point.actuals?.squat ?? null)).toEqual([null, null, 21, null, null, null, null])
 })
 
 test('buildDailyStatsSeries skips malformed dates and bounds the all-range span', () => {
@@ -183,5 +164,5 @@ test('buildDailyStatsSeries keeps real days charted when a record is dated in th
   )
 
   expect(series.map((point) => point.date)).toEqual(['2026-01-31', '2026-02-01'])
-  expect(series.map((point) => point.plankActualSec)).toEqual([50, 60])
+  expect(series.map((point) => point.actuals?.plank ?? null)).toEqual([50, 60])
 })

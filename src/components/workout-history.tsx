@@ -1,4 +1,6 @@
-import { EXERCISE_LABEL, HISTORY_COPY, formatReps, formatSeconds } from '../locales/ko'
+import { EXERCISE_LABEL, HISTORY_COPY, formatExerciseValue } from '../locales/ko'
+import { actualOf, exerciseResult } from '../models/exercise-result'
+import { ALL_EXERCISES } from '../storage/settings'
 import type { DailyRecord } from '../types'
 import WorkoutStats from './workout-stats'
 
@@ -8,21 +10,15 @@ interface WorkoutHistoryProps {
 
 // Exercises with no activity that day are omitted so skipped or disabled ones don't read as failures.
 function formatRecordEntries(record: DailyRecord): string[] {
-  const values: [string, number, (value: number) => string][] = [
-    [EXERCISE_LABEL.plank, record.plank.actual_sec, formatSeconds],
-    [EXERCISE_LABEL.squat, record.squat.actual_reps, formatReps],
-    [EXERCISE_LABEL.pushup, record.pushup.actual_reps, formatReps],
-    [EXERCISE_LABEL.deadhang, record.deadhang.actual_sec, formatSeconds],
-    [EXERCISE_LABEL.dumbbell, record.dumbbell?.actual_reps ?? 0, formatReps],
-  ]
-  return values
-    .filter(([, value]) => value > 0)
-    .map(([label, value, format]) => HISTORY_COPY.entry(label, format(value)))
+  return ALL_EXERCISES
+    .filter((id) => actualOf(record, id) > 0)
+    .map((id) => HISTORY_COPY.entry(EXERCISE_LABEL[id], formatExerciseValue(id, actualOf(record, id))))
 }
 
-function formatGoalComparison(label: string, target: number, actual: number, format: (value: number) => string): string {
-  const goal = Number.isFinite(target) && target > 0 ? format(target) : HISTORY_COPY.unknownGoal
-  return HISTORY_COPY.entry(label, `${goal} / ${format(actual)}`)
+function formatGoalComparison(record: DailyRecord, id: 'plank' | 'squat'): string {
+  const { target, actual } = exerciseResult(record, id)
+  const goal = Number.isFinite(target) && target > 0 ? formatExerciseValue(id, target) : HISTORY_COPY.unknownGoal
+  return HISTORY_COPY.entry(EXERCISE_LABEL[id], `${goal} / ${formatExerciseValue(id, actual)}`)
 }
 
 export default function WorkoutHistory({ records = [] }: WorkoutHistoryProps) {
@@ -38,14 +34,14 @@ export default function WorkoutHistory({ records = [] }: WorkoutHistoryProps) {
         ) : (
           <ul className="workout-history__list">
             {newestFirst.map((record) => {
-              const { plank, squat } = record
+              const compared = (['plank', 'squat'] as const).filter((id) => actualOf(record, id) > 0)
               const entries = formatRecordEntries(record).join(' · ') || HISTORY_COPY.noActivity
               const date = <span className="workout-history__date">{record.date}</span>
               const actuals = <span className="workout-history__entries">{entries}</span>
 
               return (
                 <li key={record.date} className="workout-history__day">
-                  {plank.actual_sec > 0 || squat.actual_reps > 0 ? (
+                  {compared.length > 0 ? (
                     <details>
                       <summary>
                         {date}
@@ -53,12 +49,7 @@ export default function WorkoutHistory({ records = [] }: WorkoutHistoryProps) {
                       </summary>
                       <div className="workout-history__comparison">
                         <p>{HISTORY_COPY.goalAndActual}</p>
-                        {plank.actual_sec > 0 && (
-                          <p>{formatGoalComparison(EXERCISE_LABEL.plank, plank.target_sec, plank.actual_sec, formatSeconds)}</p>
-                        )}
-                        {squat.actual_reps > 0 && (
-                          <p>{formatGoalComparison(EXERCISE_LABEL.squat, squat.target_reps, squat.actual_reps, formatReps)}</p>
-                        )}
+                        {compared.map((id) => <p key={id}>{formatGoalComparison(record, id)}</p>)}
                       </div>
                     </details>
                   ) : <>{date}{actuals}</>}

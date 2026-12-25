@@ -1,0 +1,25 @@
+import { isTimedExercise, type ExerciseId } from '../storage/settings'
+import type { DailyRecord } from '../types'
+
+/** What a day's record holds for one exercise: seconds for a timed one, repetitions for the others. */
+export interface ExerciseResult {
+  actual: number
+  target: number
+  success: boolean
+}
+
+/** Null when the record was saved before dumbbell curls existed; every other exercise always has a result. */
+export function exerciseResult(record: DailyRecord, id: Exclude<ExerciseId, 'dumbbell'>): ExerciseResult
+export function exerciseResult(record: DailyRecord, id: ExerciseId): ExerciseResult | null
+export function exerciseResult(record: DailyRecord, id: ExerciseId): ExerciseResult | null {
+  if (isTimedExercise(id)) {
+    const { actual_sec, target_sec, success } = record[id]
+    return { actual: actual_sec, target: target_sec, success }
+  }
+  const reps = record[id]
+  return reps && { actual: reps.actual_reps, target: reps.target_reps, success: reps.success }
+}
+
+export function actualOf(record: DailyRecord, id: ExerciseId): number {
+  return exerciseResult(record, id)?.actual ?? 0
+}

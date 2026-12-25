@@ -29,10 +29,9 @@ import {
   DETAIL_COPY,
   EXERCISE_LABEL,
   REPS_COPY,
-  REPS_UNIT,
   SAVE_FEEDBACK,
-  SECONDS_UNIT,
   TIMER_COPY,
+  exerciseUnit,
   formatReps,
   formatSeconds,
   formatTomorrowRecommendation,
@@ -523,7 +522,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
               id,
               label: EXERCISE_LABEL[id],
               currentTarget: getProgress(id).target,
-              unit: isTimedExercise(id) ? SECONDS_UNIT : REPS_UNIT,
+              unit: exerciseUnit(id),
               unfinished: isTimedExercise(id) && timed[id].unfinished,
             }))}
             onToggleExercise={handleToggleExercise}
