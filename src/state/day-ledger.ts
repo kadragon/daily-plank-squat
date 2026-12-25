@@ -1,8 +1,8 @@
 import { isRepsTargetMet } from '../models/reps-counter'
 import { ALL_EXERCISES, type ExerciseId } from '../storage/settings'
-import type { DailyRecord, ExerciseRecord } from '../types'
+import type { DailyRecord } from '../types'
 import { buildDailyRecord, type DaySlots, type RepsResult } from './build-daily-record'
-import { createDayState, type InitialAppState } from './initial-state'
+import { createDayState, timedSlot } from './day-state'
 
 /**
  * Which day each exercise is being recorded for. An exercise still in progress at midnight keeps the day it
@@ -22,34 +22,14 @@ export interface DayLedger {
   staleFatigue: string[]
 }
 
-function timedSlot(target: number, actual: number, reachedTarget: boolean, inactiveTimeRatio: number): Required<ExerciseRecord> {
-  return {
-    target_sec: target,
-    actual_sec: actual,
-    success: reachedTarget && actual >= target,
-    inactive_time_ratio: inactiveTimeRatio,
-    cancelled: actual > 0 && !reachedTarget,
-  }
-}
-
-function slotsFromState(state: InitialAppState): DaySlots {
-  return {
-    plank: timedSlot(state.plankTargetSec, state.plankActualSec, state.plankSuccess, state.plankInactiveTimeRatio),
-    squat: { target: state.squatTargetReps, count: state.squatActualReps, success: state.squatSuccess, completed: state.squatCompleted },
-    pushup: { target: state.pushupTargetReps, count: state.pushupActualReps, success: state.pushupSuccess, completed: state.pushupCompleted },
-    deadhang: timedSlot(state.deadhangTargetSec, state.deadhangActualSec, state.deadhangSuccess, state.deadhangInactiveTimeRatio),
-    dumbbell: { target: state.dumbbellTargetReps, count: state.dumbbellActualReps, success: state.dumbbellSuccess, completed: state.dumbbellCompleted },
-  }
-}
-
-export function createDayLedger(state: InitialAppState): DayLedger {
-  const { today } = state
+export function createDayLedger(records: DailyRecord[], today: string): DayLedger {
+  const { slots, fatigue } = createDayState(records, today)
   return {
     today,
-    records: state.summary.records,
-    plannedFatigue: state.fatigue,
+    records,
+    plannedFatigue: fatigue,
     owners: { plank: today, squat: today, pushup: today, deadhang: today, dumbbell: today },
-    slots: { [today]: slotsFromState(state) },
+    slots: { [today]: slots },
     unsaved: [],
     staleFatigue: [],
   }
@@ -98,7 +78,7 @@ export function rollToDay(
   const openDays = new Set([...Object.values(owners), ...ledger.unsaved])
   const slots: Record<string, DaySlots> = {}
   for (const date of openDays) slots[date] = slotsForDay(ledger, date, live)
-  slots[today] = replan ? slotsFromState(state) : slotsForDay(ledger, today, live)
+  slots[today] = replan ? state.slots : slotsForDay(ledger, today, live)
 
   return {
     ledger: { ...ledger, today, records, plannedFatigue: state.fatigue, owners, slots },
@@ -136,7 +116,7 @@ export function saveOpenDays(
     if (dates.has(date)) return false
     const stored = loadRecords()
     if (!stored.some((record) => record.date === date)) return false
-    const built = buildDailyRecord({ today: date, records: stored, ...slotsFromState(createDayState(stored, date)) })
+    const built = buildDailyRecord({ today: date, records: stored, ...createDayState(stored, date).slots })
     if (!save(built.record)) return true
     records = built.records
     return false

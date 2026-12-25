@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createVisibilityTracker, getInactiveTimeRatio, onVisibilityChange, type VisibilityTracker } from './use-visibility'
 import type { GoalAlerts } from '../models/goal-alerts'
 import { createPlankTimer, type PlankTimer as DomainPlankTimer } from '../models/plank-timer'
-import { resolveTimedExerciseState } from '../state/initial-state'
 import type { ExerciseId } from '../storage/settings'
 import type { ExerciseRecord, PlankState } from '../types'
 import { nowMs } from '../utils/now-ms'
@@ -14,12 +13,9 @@ interface TimedWorkoutResult {
 
 interface UseTimedExerciseOptions {
   exercise: ExerciseId
-  initialState: PlankState
-  initialActualSec: number
-  initialSuccess: boolean
-  initialLogged: boolean
-  initialInactiveTimeRatio: number
-  targetSec: number
+  initial: Required<ExerciseRecord>
+  /** Overrides the state the initial values lead to. */
+  initialState?: PlankState
   countdownSec: number
   goalAlerts: GoalAlerts
   requestPersist: () => void
@@ -29,6 +25,8 @@ export interface UseTimedExerciseReturn {
   state: PlankState
   elapsedMs: number
   countdownMs: number
+  target: number
+  setTarget: (value: number) => void
   result: TimedWorkoutResult
   logged: boolean
   getRecord: (now: number) => Required<ExerciseRecord>
@@ -41,8 +39,21 @@ export interface UseTimedExerciseReturn {
   restart: (from: Required<ExerciseRecord>) => void
 }
 
-function createLoggedTracker(logged: boolean, actualSec: number, inactiveTimeRatio: number): VisibilityTracker {
-  return { ...createVisibilityTracker(), hiddenDurationMs: logged ? inactiveTimeRatio * actualSec * 1000 : 0 }
+/** The live values a stored exercise starts from. */
+function openRecord({ actual_sec, cancelled, inactive_time_ratio }: Required<ExerciseRecord>) {
+  const logged = actual_sec > 0
+  // A raised target may have downgraded the stored `success`, but the run itself was not cancelled.
+  const success = logged && !cancelled
+  const elapsedMs = actual_sec * 1000
+  const endState: PlankState = success ? 'COMPLETED' : 'CANCELLED'
+  return {
+    logged,
+    result: { actualSec: actual_sec, success },
+    elapsedMs,
+    state: logged ? endState : 'IDLE' as const,
+    // A stored result has no live tracker; seed one with its ratio so later persists keep it.
+    tracker: { ...createVisibilityTracker(), hiddenDurationMs: logged ? inactive_time_ratio * elapsedMs : 0 },
+  }
 }
 
 // Re-judging only downgrades: a cancelled run never finished, so a lowered target does not make it a success.
@@ -58,36 +69,31 @@ function isBetterResult(next: TimedWorkoutResult, previous: TimedWorkoutResult):
 
 export function useTimedExercise({
   exercise,
+  initial,
   initialState,
-  initialActualSec,
-  initialSuccess,
-  initialLogged,
-  initialInactiveTimeRatio,
-  targetSec,
   countdownSec,
   goalAlerts,
   requestPersist,
 }: UseTimedExerciseOptions): UseTimedExerciseReturn {
+  const [opened] = useState(() => openRecord(initial))
   const timerRef = useRef<DomainPlankTimer | null>(null)
-  // A restored logged result has no live tracker; seed one with the stored ratio so later persists keep its flag.
-  const visibilityTrackerRef = useRef<VisibilityTracker>(
-    createLoggedTracker(initialLogged, initialActualSec, initialInactiveTimeRatio),
-  )
+  const visibilityTrackerRef = useRef<VisibilityTracker>(opened.tracker)
   // Tracker of the run behind `result`; `visibilityTrackerRef` moves on to a rerun as soon as it starts.
-  const loggedVisibilityTrackerRef = useRef(visibilityTrackerRef.current)
-  const completedElapsedMsRef = useRef(initialActualSec * 1000)
+  const loggedVisibilityTrackerRef = useRef(opened.tracker)
+  const completedElapsedMsRef = useRef(opened.elapsedMs)
 
   if (timerRef.current === null) {
     timerRef.current = createPlankTimer()
   }
 
-  const [state, setState] = useState<PlankState>(initialState)
-  const [elapsedMs, setElapsedMs] = useState(initialActualSec * 1000)
+  const [targetSec, setTargetSec] = useState(initial.target_sec)
+  const [state, setState] = useState<PlankState>(initialState ?? opened.state)
+  const [elapsedMs, setElapsedMs] = useState(opened.elapsedMs)
   const [countdownMs, setCountdownMs] = useState(0)
   const countdownStartRef = useRef(0)
   const countdownDurationRef = useRef(0)
-  const [result, setResult] = useState<TimedWorkoutResult>({ actualSec: initialActualSec, success: initialSuccess })
-  const [logged, setLogged] = useState(initialLogged)
+  const [result, setResult] = useState<TimedWorkoutResult>(opened.result)
+  const [logged, setLogged] = useState(opened.logged)
   const [earlierResultKept, setEarlierResultKept] = useState(false)
   // Result a rerun must not discard: kept unless the rerun ends with a better result.
   const previousResultRef = useRef<TimedWorkoutResult | null>(null)
@@ -158,19 +164,18 @@ export function useTimedExercise({
   }, [logRun, requestPersist, syncState])
 
   const restart = useCallback((from: Required<ExerciseRecord>) => {
-    const isLogged = from.actual_sec > 0
-    // As in initial-state.ts: a raised target may have downgraded `success`, but the run itself was not cancelled.
-    const success = isLogged && !from.cancelled
+    const next = openRecord(from)
     timerRef.current = createPlankTimer()
-    visibilityTrackerRef.current = createLoggedTracker(isLogged, from.actual_sec, from.inactive_time_ratio)
-    loggedVisibilityTrackerRef.current = visibilityTrackerRef.current
-    completedElapsedMsRef.current = from.actual_sec * 1000
+    visibilityTrackerRef.current = next.tracker
+    loggedVisibilityTrackerRef.current = next.tracker
+    completedElapsedMsRef.current = next.elapsedMs
     previousResultRef.current = null
-    setState(resolveTimedExerciseState(isLogged, success))
-    setElapsedMs(from.actual_sec * 1000)
+    setTargetSec(from.target_sec)
+    setState(next.state)
+    setElapsedMs(next.elapsedMs)
     setCountdownMs(0)
-    setResult({ actualSec: from.actual_sec, success })
-    setLogged(isLogged)
+    setResult(next.result)
+    setLogged(next.logged)
     setEarlierResultKept(false)
   }, [])
 
@@ -269,6 +274,8 @@ export function useTimedExercise({
     state,
     elapsedMs,
     countdownMs,
+    target: targetSec,
+    setTarget: setTargetSec,
     result: judgedResult,
     logged,
     getRecord,

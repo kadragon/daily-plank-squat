@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import type { DailyRecord } from '../types'
 import { buildDailyRecord, type DaySlots } from './build-daily-record'
 import { createDayLedger, rollToDay, saveOpenDays } from './day-ledger'
-import { createDayState } from './initial-state'
 
 const IDLE = { plank: false, squat: false, pushup: false, deadhang: false, dumbbell: false }
 
@@ -34,7 +33,7 @@ function createStore(initial: DailyRecord[] = []) {
 
 /** A plank started on the 5th is still open on `today`; every other exercise has moved on. */
 function openHoldOn(today: string) {
-  const opened = createDayLedger(createDayState([], '2026-01-05'))
+  const opened = createDayLedger([], '2026-01-05')
   const roll = rollToDay(opened, HELD, { ...IDLE, plank: true }, today, () => [])
   if (!roll) throw new Error('the day did not change')
   return roll.ledger

@@ -23,7 +23,7 @@ export function planForDate(records: DailyRecord[], date: string): TomorrowPlan 
 export function summarizeDay(records: DailyRecord[], today: string) {
   const todayRecord = records.find((record) => record.date === today) ?? null
   const tomorrowPlan = planForDate(records, addDaysToDateKey(today, 1))
-  return { records, todayRecord, tomorrowPlan, overloadWarning: todayRecord !== null && tomorrowPlan.overload_warning }
+  return { todayRecord, tomorrowPlan, overloadWarning: todayRecord !== null && tomorrowPlan.overload_warning }
 }
 
 export type PersistReason = 'general' | 'settings-target' | 'squat-complete' | 'pushup-complete' | 'dumbbell-complete'

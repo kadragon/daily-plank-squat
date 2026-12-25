@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test'
-import { createInitialAppState } from './initial-state'
+import { createDayState } from './day-state'
+import { loadAllRecords } from '../storage/daily-record'
 import type { DailyRecord } from '../types'
 import { getTodayDateKey } from '../utils/date-key'
 
@@ -63,25 +64,24 @@ test('each timed exercise restores its own inactive ratio', () => {
     deadhang: { target_sec: 30, actual_sec: 30, success: true, inactive_time_ratio: 0 },
   })
 
-  const initial = createInitialAppState()
-  expect(initial.plankInactiveTimeRatio).toBe(0.7)
-  expect(initial.deadhangInactiveTimeRatio).toBe(0)
+  const { slots } = createDayState(loadAllRecords(), getTodayDateKey())
+  expect(slots.plank.inactive_time_ratio).toBe(0.7)
+  expect(slots.deadhang.inactive_time_ratio).toBe(0)
 })
 
 test('a legacy record without per-exercise ratios falls back to the day ratio', () => {
   seedToday({})
 
-  const initial = createInitialAppState()
-  expect(initial.plankInactiveTimeRatio).toBe(0.7)
-  expect(initial.deadhangInactiveTimeRatio).toBe(0.7)
+  const { slots } = createDayState(loadAllRecords(), getTodayDateKey())
+  expect(slots.plank.inactive_time_ratio).toBe(0.7)
+  expect(slots.deadhang.inactive_time_ratio).toBe(0.7)
 })
 
-test('a completed run downgraded by a raised target restores as completed', () => {
+test('a completed run downgraded by a raised target restores as not cancelled', () => {
   seedToday({ plank: { target_sec: 90, actual_sec: 60, success: false, cancelled: false } })
 
-  const initial = createInitialAppState()
-  expect(initial.plankSuccess).toBe(true)
-  expect(initial.plankState).toBe('COMPLETED')
+  const { slots } = createDayState(loadAllRecords(), getTodayDateKey())
+  expect(slots.plank).toMatchObject({ target_sec: 90, success: false, cancelled: false })
 })
 
 test('a cancelled run restores as cancelled, and legacy records fall back to success', () => {
@@ -90,9 +90,7 @@ test('a cancelled run restores as cancelled, and legacy records fall back to suc
     deadhang: { target_sec: 30, actual_sec: 20, success: false },
   })
 
-  const initial = createInitialAppState()
-  expect(initial.plankSuccess).toBe(false)
-  expect(initial.plankState).toBe('CANCELLED')
-  expect(initial.deadhangSuccess).toBe(false)
-  expect(initial.deadhangState).toBe('CANCELLED')
+  const { slots } = createDayState(loadAllRecords(), getTodayDateKey())
+  expect(slots.plank).toMatchObject({ success: false, cancelled: true })
+  expect(slots.deadhang).toMatchObject({ success: false, cancelled: true })
 })

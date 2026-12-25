@@ -40,7 +40,6 @@ import {
   getRecommendationReasonText,
 } from './locales/ko'
 import { ALL_EXERCISES, loadSettings, saveSettings, type AppSettings, type ExerciseId } from './storage/settings'
-import { createInitialAppState } from './state/initial-state'
 import {
   summarizeDay,
   getCompleteSaveFeedbackTarget,
@@ -85,11 +84,11 @@ function toRepsResult({ count, target, success, completed }: RepsResult): RepsRe
 }
 
 export default function App({ initialView = 'today', initialPlankState, initialWakeLockNotice }: AppProps) {
-  const [initial] = useState(() => createInitialAppState(initialPlankState))
   const [goalAlerts] = useState(() => createGoalAlerts(playGoalFeedback))
   const lastSavedSnapshotRef = useRef('')
 
-  const [ledger, setLedger] = useState(() => createDayLedger(initial))
+  const [ledger, setLedger] = useState(() => createDayLedger(loadAllRecords(), getTodayDateKey()))
+  const [initial] = useState(() => ledger.slots[ledger.today])
   // Saves and day changes can follow each other before a render, so both read the ledger from here.
   const ledgerRef = useRef(ledger)
   const commitLedger = useCallback((next: DayLedger) => {
@@ -107,8 +106,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   const [view, setView] = useState<AppView>(() => resolveView(initialView, appSettings))
   const activeTab = getActiveTab(view)
 
-  const [plankTargetSec, setPlankTargetSec] = useState(initial.plankTargetSec)
-  const [deadhangTargetSec, setDeadhangTargetSec] = useState(initial.deadhangTargetSec)
   const fatigue = todayRecord?.fatigue ?? ledger.plannedFatigue
   const suspiciousSession = todayRecord?.flag_suspicious ?? false
   const [healthExportHint, setHealthExportHint] = useState('')
@@ -155,12 +152,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   // Timed exercise hooks
   const plank = useTimedExercise({
     exercise: 'plank',
-    initialState: initial.plankState,
-    initialActualSec: initial.plankActualSec,
-    initialSuccess: initial.plankSuccess,
-    initialLogged: initial.alreadyLoggedPlankToday,
-    initialInactiveTimeRatio: initial.plankInactiveTimeRatio,
-    targetSec: plankTargetSec,
+    initial: initial.plank,
+    initialState: initialPlankState,
     countdownSec: appSettings.countdownSec,
     goalAlerts,
     requestPersist: persistExercise.plank,
@@ -168,12 +161,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   const deadhang = useTimedExercise({
     exercise: 'deadhang',
-    initialState: initial.deadhangState,
-    initialActualSec: initial.deadhangActualSec,
-    initialSuccess: initial.deadhangSuccess,
-    initialLogged: initial.alreadyLoggedDeadhangToday,
-    initialInactiveTimeRatio: initial.deadhangInactiveTimeRatio,
-    targetSec: deadhangTargetSec,
+    initial: initial.deadhang,
     countdownSec: appSettings.countdownSec,
     goalAlerts,
     requestPersist: persistExercise.deadhang,
@@ -229,10 +217,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   // Reps exercise hooks
   const squat = useRepsExercise({
     exercise: 'squat',
-    initialCount: initial.squatActualReps,
-    initialTarget: initial.squatTargetReps,
-    initialSuccess: initial.squatSuccess,
-    initialCompleted: initial.squatCompleted,
+    initial: initial.squat,
     goalAlerts,
     persistReason: 'squat-complete',
     requestPersist: persistExercise.squat,
@@ -241,10 +226,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   const pushup = useRepsExercise({
     exercise: 'pushup',
-    initialCount: initial.pushupActualReps,
-    initialTarget: initial.pushupTargetReps,
-    initialSuccess: initial.pushupSuccess,
-    initialCompleted: initial.pushupCompleted,
+    initial: initial.pushup,
     goalAlerts,
     persistReason: 'pushup-complete',
     requestPersist: persistExercise.pushup,
@@ -253,10 +235,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
 
   const dumbbellExercise = useRepsExercise({
     exercise: 'dumbbell',
-    initialCount: initial.dumbbellActualReps,
-    initialTarget: initial.dumbbellTargetReps,
-    initialSuccess: initial.dumbbellSuccess,
-    initialCompleted: initial.dumbbellCompleted,
+    initial: initial.dumbbell,
     goalAlerts,
     persistReason: 'dumbbell-complete',
     requestPersist: persistExercise.dumbbell,
@@ -299,10 +278,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       return
     }
     switch (id) {
-      case 'plank': setPlankTargetSec(value); break
+      case 'plank': plank.setTarget(value); break
       case 'squat': squat.setTarget(value); break
       case 'pushup': pushup.setTarget(value); break
-      case 'deadhang': setDeadhangTargetSec(value); break
+      case 'deadhang': deadhang.setTarget(value); break
       case 'dumbbell': dumbbellExercise.setTarget(value); break
     }
     persistExercise[id]('settings-target')
@@ -347,10 +326,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     for (const id of restart) {
       goalAlerts.reset(id)
       switch (id) {
-        case 'plank': plank.restart(slots.plank); setPlankTargetSec(slots.plank.target_sec); break
+        case 'plank': plank.restart(slots.plank); break
         case 'squat': squat.restart(slots.squat); break
         case 'pushup': pushup.restart(slots.pushup); break
-        case 'deadhang': deadhang.restart(slots.deadhang); setDeadhangTargetSec(slots.deadhang.target_sec); break
+        case 'deadhang': deadhang.restart(slots.deadhang); break
         case 'dumbbell': dumbbellExercise.restart(slots.dumbbell); break
       }
     }
@@ -436,10 +415,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   }, [clearCompleteSaveFeedbackTimer])
 
   const exerciseProgress: Record<ExerciseId, ExerciseProgress> = {
-    plank: { actual: plank.result.actualSec, target: plankTargetSec, tomorrowTarget: tomorrowPlan.plank_target_sec, success: plank.result.success, finished: plank.logged, format: formatSeconds },
+    plank: { actual: plank.result.actualSec, target: plank.target, tomorrowTarget: tomorrowPlan.plank_target_sec, success: plank.result.success, finished: plank.logged, format: formatSeconds },
     squat: { actual: squat.count, target: squat.target, tomorrowTarget: tomorrowPlan.squat_target_reps, success: squat.success, finished: squat.completed, format: formatReps },
     pushup: { actual: pushup.count, target: pushup.target, tomorrowTarget: tomorrowPlan.pushup_target_reps, success: pushup.success, finished: pushup.completed, format: formatReps },
-    deadhang: { actual: deadhang.result.actualSec, target: deadhangTargetSec, tomorrowTarget: tomorrowPlan.deadhang_target_sec, success: deadhang.result.success, finished: deadhang.logged, format: formatSeconds },
+    deadhang: { actual: deadhang.result.actualSec, target: deadhang.target, tomorrowTarget: tomorrowPlan.deadhang_target_sec, success: deadhang.result.success, finished: deadhang.logged, format: formatSeconds },
     dumbbell: { actual: dumbbellExercise.count, target: dumbbellExercise.target, tomorrowTarget: tomorrowPlan.dumbbell_target_reps, success: dumbbellExercise.success, finished: dumbbellExercise.completed, format: formatReps },
   }
   // An exercise still finishing an earlier day shows that day only on its own screen.
@@ -481,11 +460,11 @@ export default function App({ initialView = 'today', initialPlankState, initialW
           <>
             <PlankTimer
               elapsedMs={plank.elapsedMs}
-              targetSec={plankTargetSec}
+              targetSec={plank.target}
               state={plank.state}
               countdownMs={plank.countdownMs}
               tomorrowTargetSec={tomorrowPlan.plank_target_sec}
-              tomorrowDeltaSec={tomorrowPlan.plank_target_sec - plankTargetSec}
+              tomorrowDeltaSec={tomorrowPlan.plank_target_sec - plank.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.plank_reason, 'plank')}
               keptResultSec={plank.earlierResultKept ? plank.result.actualSec : null}
               startDisabled={deadhangActive}
@@ -548,11 +527,11 @@ export default function App({ initialView = 'today', initialPlankState, initialW
             <PlankTimer
               title={TIMER_COPY.deadhangTitle}
               elapsedMs={deadhang.elapsedMs}
-              targetSec={deadhangTargetSec}
+              targetSec={deadhang.target}
               state={deadhang.state}
               countdownMs={deadhang.countdownMs}
               tomorrowTargetSec={tomorrowPlan.deadhang_target_sec}
-              tomorrowDeltaSec={tomorrowPlan.deadhang_target_sec - deadhangTargetSec}
+              tomorrowDeltaSec={tomorrowPlan.deadhang_target_sec - deadhang.target}
               recommendationReasonText={getRecommendationReasonText(tomorrowPlan.deadhang_reason, 'deadhang')}
               keptResultSec={deadhang.earlierResultKept ? deadhang.result.actualSec : null}
               startDisabled={plankActive}
