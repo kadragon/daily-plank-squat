@@ -6,6 +6,7 @@ import Settings from './components/settings'
 import TodayWorkout, { type TodayExerciseCard } from './components/today-workout'
 import WorkoutHistory from './components/workout-history'
 import { useRepsExercise } from './hooks/use-reps-exercise'
+import { useSaveFeedback } from './hooks/use-save-feedback'
 import { useSwipeNavigation } from './hooks/use-swipe-navigation'
 import { useTimedExercise } from './hooks/use-timed-exercise'
 import { useWorkoutWakeLock } from './hooks/use-workout-wake-lock'
@@ -29,7 +30,6 @@ import {
   DETAIL_COPY,
   EXERCISE_LABEL,
   REPS_COPY,
-  SAVE_FEEDBACK,
   TIMER_COPY,
   exerciseUnit,
   formatReps,
@@ -121,24 +121,10 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   const summaryHealthHint = healthExportHint || (suspiciousSession ? APP_COPY.suspiciousExportHint : '')
 
   const [persistRequest, setPersistRequest] = useState<{ id: number, reason: PersistReason }>({ id: 0, reason: 'general' })
-  const [completeSaveFeedback, setCompleteSaveFeedback] = useState<{
-    target: RepsExerciseId
-    text: string
-    tone: 'info' | 'success' | 'error'
-    /** The day a failed save was for. */
-    unsavedDay?: string
-  } | null>(null)
+  const { feedback: saveFeedback, showSaving, showSaved, showFailed, clearStored } = useSaveFeedback()
   // Kept apart because settings and targets are stored separately, so storing one does not mean the other is stored.
   const [settingsUnsaved, setSettingsUnsaved] = useState(false)
   const [targetUnsaved, setTargetUnsaved] = useState(false)
-  const completeSaveFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const clearCompleteSaveFeedbackTimer = useCallback(() => {
-    if (completeSaveFeedbackTimerRef.current !== null) {
-      clearTimeout(completeSaveFeedbackTimerRef.current)
-      completeSaveFeedbackTimerRef.current = null
-    }
-  }, [])
 
   const requestPersist = useCallback((reason: PersistReason = 'general') => {
     setPersistRequest((current) => ({ id: current.id + 1, reason }))
@@ -170,10 +156,9 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   })
 
   const handleRepsComplete = useCallback((id: RepsExerciseId) => {
-    clearCompleteSaveFeedbackTimer()
-    setCompleteSaveFeedback({ target: id, text: SAVE_FEEDBACK.saving, tone: 'info' })
+    showSaving(id)
     persistExercise(id, { completed: id })
-  }, [clearCompleteSaveFeedbackTimer, persistExercise])
+  }, [showSaving, persistExercise])
 
   // Reps exercise hooks
   const squat = useRepsExercise({
@@ -353,18 +338,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   }
 
   const persist = useEffectEvent((reason: PersistReason) => {
-    const feedbackTarget = typeof reason === 'object' ? reason.completed : null
-    const scheduleCompleteSaveFeedbackSuccess = (target: RepsExerciseId) => {
-      clearCompleteSaveFeedbackTimer()
-      completeSaveFeedbackTimerRef.current = setTimeout(() => {
-        setCompleteSaveFeedback({ target, text: SAVE_FEEDBACK.saved, tone: 'success' })
-        completeSaveFeedbackTimerRef.current = setTimeout(() => {
-          setCompleteSaveFeedback((current) => (current?.target === target ? null : current))
-          completeSaveFeedbackTimerRef.current = null
-        }, 2500)
-      }, 120)
-    }
-
     const before = ledgerRef.current
     const touched = [...touchedRef.current]
     touchedRef.current.clear()
@@ -374,20 +347,13 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     if (!saved.unsaved[saved.today]) setTargetUnsaved(false)
     else if (reason === 'settings-target') setTargetUnsaved(true)
 
-    if (feedbackTarget) {
-      if (saved.unsaved[before.owners[feedbackTarget]]) {
-        clearCompleteSaveFeedbackTimer()
-        setCompleteSaveFeedback({
-          target: feedbackTarget,
-          text: SAVE_FEEDBACK.failed,
-          tone: 'error',
-          unsavedDay: before.owners[feedbackTarget],
-        })
-      } else {
-        scheduleCompleteSaveFeedbackSuccess(feedbackTarget)
-      }
+    if (typeof reason === 'object') {
+      const { completed } = reason
+      const day = before.owners[completed]
+      if (saved.unsaved[day]) showFailed(completed, day)
+      else showSaved(completed)
     } else {
-      setCompleteSaveFeedback((current) => (current?.unsavedDay && !saved.unsaved[current.unsavedDay] ? null : current))
+      clearStored((day) => saved.unsaved[day] !== undefined)
     }
 
     const roll = rollToDay(saved, live, getInProgress(), getTodayDateKey(), loadRecords)
@@ -404,10 +370,6 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   useEffect(() => {
     if (persistRequest.id !== 0) persist(persistRequest.reason)
   }, [persistRequest])
-
-  useEffect(() => () => {
-    clearCompleteSaveFeedbackTimer()
-  }, [clearCompleteSaveFeedbackTimer])
 
   // An exercise still finishing an earlier day shows that day only on its own screen.
   function getProgress(id: ExerciseId): ExerciseProgress {
@@ -472,7 +434,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
   function renderRepsCounter(id: RepsExerciseId) {
     const exercise = reps[id]
     const tomorrowTarget = tomorrowPlan[`${id}_target_reps`]
-    const saveFeedback = completeSaveFeedback?.target === id ? completeSaveFeedback : null
+    const ownFeedback = saveFeedback?.exercise === id ? saveFeedback : null
     return (
       <RepsCounter
         key={id}
@@ -485,8 +447,8 @@ export default function App({ initialView = 'today', initialPlankState, initialW
         tomorrowTargetReps={tomorrowTarget}
         tomorrowDeltaReps={tomorrowTarget - exercise.target}
         recommendationReasonText={getRecommendationReasonText(tomorrowPlan[`${id}_reason`], id)}
-        saveFeedbackText={saveFeedback?.text}
-        saveFeedbackTone={saveFeedback?.tone}
+        saveFeedbackText={ownFeedback?.text}
+        saveFeedbackTone={ownFeedback?.tone}
         onDoneRepsChange={exercise.handleDoneRepsChange}
         onComplete={exercise.handleComplete}
         onEditing={exercise.handleEditing}
