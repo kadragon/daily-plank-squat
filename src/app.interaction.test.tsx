@@ -489,6 +489,22 @@ function withFailingStorage(run: () => void) {
   }
 }
 
+/** As when the user blocks site data: reading fails as well. */
+function withBlockedStorage(run: () => void) {
+  const { getItem } = happyWindow.localStorage
+  Object.defineProperty(happyWindow.localStorage, 'getItem', {
+    configurable: true,
+    value: () => {
+      throw new Error('storage blocked')
+    },
+  })
+  try {
+    withFailingStorage(run)
+  } finally {
+    Object.defineProperty(happyWindow.localStorage, 'getItem', { configurable: true, value: getItem })
+  }
+}
+
 test.each([
   ['Turning an exercise off', (view: ReturnType<typeof render>) => {
     fireEvent.click(view.getByRole('checkbox', { name: '푸시업 활성화' }))
@@ -972,14 +988,7 @@ describe('App open in two tabs', () => {
 
   test('A result is reported and kept when the browser blocks storage after the app opened', () => {
     const tab = openTab('squat')
-    const { getItem } = happyWindow.localStorage
-    const block = () => { throw new Error('storage blocked') }
-    Object.defineProperty(happyWindow.localStorage, 'getItem', { configurable: true, value: block })
-    try {
-      withFailingStorage(() => fireEvent.click(tab.getByRole('button', { name: '스쿼트 완료' })))
-    } finally {
-      Object.defineProperty(happyWindow.localStorage, 'getItem', { configurable: true, value: getItem })
-    }
+    withBlockedStorage(() => fireEvent.click(tab.getByRole('button', { name: '스쿼트 완료' })))
     expect(tab.getByText(SAVE_FAILED)).toBeTruthy()
 
     fireEvent.click(tab.getByRole('button', { name: '푸시업' }))
@@ -1689,6 +1698,20 @@ describe('App left open past midnight', () => {
     returnToApp()
     tap(view.getByRole('button', { name: '1회 추가' }))
 
+    expect(storedRecord(FIRST_DAY).squat_completed).toBe(true)
+    expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(1)
+  })
+
+  test('A set finished after midnight while storage is blocked is stored to its own day by the next save', () => {
+    const view = render(<App initialView="squat" />)
+    tap(view.getByRole('button', { name: '5회 추가' }))
+    setClock(NEXT_DAY, '00:01')
+    withBlockedStorage(() => tap(view.getByRole('button', { name: '스쿼트 완료' })))
+    expect(storedRecord(FIRST_DAY).squat_completed).toBe(false)
+
+    tap(view.getByRole('button', { name: '1회 추가' }))
+
+    expect(storedRecord(FIRST_DAY).squat.actual_reps).toBe(5)
     expect(storedRecord(FIRST_DAY).squat_completed).toBe(true)
     expect(storedRecord(NEXT_DAY).squat.actual_reps).toBe(1)
   })

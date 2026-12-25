@@ -302,15 +302,24 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     }
   }
 
+  // Storage can become blocked while the app is open. Saving then fails too, and the results are kept for a retry.
+  function loadRecords(): DailyRecord[] {
+    try {
+      return loadAllRecords()
+    } catch {
+      return ledgerRef.current.records
+    }
+  }
+
   const checkDay = useEffectEvent(() => {
     const from = markUnsaved(ledgerRef.current, touchedRef.current)
-    const roll = rollToDay(from, getLiveSlots(), getInProgress(), getTodayDateKey(), loadAllRecords)
+    const roll = rollToDay(from, getLiveSlots(), getInProgress(), getTodayDateKey(), loadRecords)
     if (roll) applyDayRoll(roll)
   })
 
   const reloadRecords = useEffectEvent(() => {
     const from = markUnsaved(ledgerRef.current, touchedRef.current)
-    applyDayRoll(reloadDay(from, getLiveSlots(), getInProgress(), getTodayDateKey(), loadAllRecords))
+    applyDayRoll(reloadDay(from, getLiveSlots(), getInProgress(), getTodayDateKey(), loadRecords))
   })
 
   // Another tab stored records: without them this tab would go on from old values and save those again.
@@ -361,7 +370,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     const touched = [...touchedRef.current]
     touchedRef.current.clear()
     const live = getLiveSlots()
-    const saved = saveOpenDays(before, live, touched, storeRecord, loadAllRecords)
+    const saved = saveOpenDays(before, live, touched, storeRecord, loadRecords)
 
     if (!saved.unsaved[saved.today]) setTargetUnsaved(false)
     else if (reason === 'settings-target') setTargetUnsaved(true)
@@ -382,7 +391,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
       setCompleteSaveFeedback((current) => (current?.unsavedDay && !saved.unsaved[current.unsavedDay] ? null : current))
     }
 
-    const roll = rollToDay(saved, live, getInProgress(), getTodayDateKey(), loadAllRecords)
+    const roll = rollToDay(saved, live, getInProgress(), getTodayDateKey(), loadRecords)
     if (!roll) {
       applyDayRoll({ ledger: saved, restart: outdatedExercises(saved, live, getInProgress()) })
       return

@@ -1,4 +1,5 @@
 import { isRepsTargetMet } from '../models/reps-counter'
+import { comparisonRatio } from '../storage/backup'
 import { ALL_EXERCISES, isTimedExercise, type ExerciseId } from '../storage/settings'
 import type { DailyRecord } from '../types'
 import { buildDailyRecord, type DaySlots, type RepsResult } from './build-daily-record'
@@ -76,8 +77,7 @@ function sameValues(a: DaySlots, b: DaySlots, id: ExerciseId): boolean {
   // A run cancelled within its first second is logged live, but opens as not started.
   if (a[id].actual_sec === 0) return true
   return a[id].success === b[id].success && a[id].cancelled === b[id].cancelled
-    // The live ratio is computed back from a duration, so it can differ from the stored one by a rounding error.
-    && Math.abs(a[id].inactive_time_ratio - b[id].inactive_time_ratio) < 1e-6
+    && comparisonRatio(a[id].inactive_time_ratio) === comparisonRatio(b[id].inactive_time_ratio)
 }
 
 /** Exercises of today that show other values than the ledger holds, because another window saved newer ones. */
@@ -154,13 +154,7 @@ export function saveOpenDays(
   let records = ledger.records
 
   function write(date: string) {
-    try {
-      slots[date] = mergedSlots(pending, date, live, loadRecords())
-    } catch {
-      // Storage can become blocked while the app is open; the day stays unsaved.
-      slots[date] = slotsForDay(ledger, date, live)
-      return
-    }
+    slots[date] = mergedSlots(pending, date, live, loadRecords())
     const built = buildDailyRecord({ today: date, records, ...slots[date] })
     if (!save(built.record)) return
     records = built.records
