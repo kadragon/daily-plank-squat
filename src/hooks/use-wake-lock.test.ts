@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test'
 import { syncWakeLock } from './use-wake-lock'
 
 test('Wake Lock requested on timer start', async () => {
-  let requestedType: string | null = null
+  const requestedTypes: string[] = []
   const wakeLock = {
     async request(type: string) {
-      requestedType = type
+      requestedTypes.push(type)
       return {
         released: false,
         async release() {
@@ -17,15 +17,15 @@ test('Wake Lock requested on timer start', async () => {
 
   const sentinel = await syncWakeLock('RUNNING', null, wakeLock)
 
-  expect(requestedType).toBe('screen')
+  expect(requestedTypes).toEqual(['screen'])
   expect(sentinel).not.toBeNull()
 })
 
 test('Wake Lock requested on COUNTDOWN state', async () => {
-  let requestedType: string | null = null
+  const requestedTypes: string[] = []
   const wakeLock = {
     async request(type: string) {
-      requestedType = type
+      requestedTypes.push(type)
       return {
         released: false,
         async release() {
@@ -37,7 +37,7 @@ test('Wake Lock requested on COUNTDOWN state', async () => {
 
   const sentinel = await syncWakeLock('COUNTDOWN', null, wakeLock)
 
-  expect(requestedType).toBe('screen')
+  expect(requestedTypes).toEqual(['screen'])
   expect(sentinel).not.toBeNull()
 })
 

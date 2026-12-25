@@ -1,3 +1,5 @@
+import { exerciseResult, perExercise } from '../models/exercise-result'
+import type { RepsExerciseId, TimedExerciseId } from '../storage/settings'
 import { planForDate, type DaySlots } from './build-daily-record'
 import type { DailyRecord, ExerciseRecord } from '../types'
 
@@ -27,25 +29,18 @@ export function timedSlot(target: number, actual: number, reached: boolean, inac
 /** What the app shows for `today` when it is opened, or when the date changes while it is open. */
 export function createDayState(records: DailyRecord[], today: string): DayState {
   const record = records.find(({ date }) => date === today)
-  const targets = record
-    ? {
-      plank_target_sec: record.plank.target_sec,
-      squat_target_reps: record.squat.target_reps,
-      pushup_target_reps: record.pushup.target_reps,
-      deadhang_target_sec: record.deadhang.target_sec,
-      dumbbell_target_reps: record.dumbbell?.target_reps ?? 0,
-      fatigue: record.fatigue,
-    }
+  const { exercises, fatigue } = record
+    ? { exercises: perExercise((id) => ({ target: exerciseResult(record, id)?.target ?? 0 })), fatigue: record.fatigue }
     : planForDate(records.filter(({ date }) => date < today), today)
 
-  const timed = (id: 'plank' | 'deadhang', target: number) => timedSlot(
-    target,
+  const timed = (id: TimedExerciseId) => timedSlot(
+    exercises[id].target,
     record?.[id].actual_sec ?? 0,
     reachedTarget(record?.[id]),
     record?.[id].inactive_time_ratio ?? record?.inactive_time_ratio ?? 0,
   )
-  const reps = (id: 'squat' | 'pushup' | 'dumbbell', target: number) => ({
-    target,
+  const reps = (id: RepsExerciseId) => ({
+    target: exercises[id].target,
     count: record?.[id]?.actual_reps ?? 0,
     success: record?.[id]?.success ?? false,
     completed: record?.[`${id}_completed`] ?? false,
@@ -53,12 +48,12 @@ export function createDayState(records: DailyRecord[], today: string): DayState 
 
   return {
     slots: {
-      plank: timed('plank', targets.plank_target_sec),
-      squat: reps('squat', targets.squat_target_reps),
-      pushup: reps('pushup', targets.pushup_target_reps),
-      deadhang: timed('deadhang', targets.deadhang_target_sec),
-      dumbbell: reps('dumbbell', targets.dumbbell_target_reps),
+      plank: timed('plank'),
+      squat: reps('squat'),
+      pushup: reps('pushup'),
+      deadhang: timed('deadhang'),
+      dumbbell: reps('dumbbell'),
     },
-    fatigue: targets.fatigue,
+    fatigue,
   }
 }

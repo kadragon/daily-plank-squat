@@ -3,11 +3,11 @@ import { addDaysToDateKey } from '../utils/date-key'
 import type { BaseTargets, DailyRecord, ExerciseRecord, FatigueParams, TomorrowPlan } from '../types'
 
 const BASE_TARGETS: BaseTargets = {
-  base_P: 60,
-  base_S: 20,
-  base_U: 15,
-  base_D: 30,
-  base_DB: 10,
+  plank: 60,
+  squat: 20,
+  pushup: 15,
+  deadhang: 30,
+  dumbbell: 10,
 }
 
 const DEFAULT_PARAMS: FatigueParams = {
@@ -81,11 +81,11 @@ export function buildDailyRecord(input: BuildDailyRecordInput) {
 
   const snapshot = computeLatestFatigueSnapshot([...history, record], DEFAULT_PARAMS, BASE_TARGETS)
   record.fatigue = snapshot.fatigue
-  record.F_P = snapshot.F_P
-  record.F_S = snapshot.F_S
-  record.F_U = snapshot.F_U
-  record.F_D = snapshot.F_D
-  record.F_DB = snapshot.F_DB
+  record.F_P = snapshot.byExercise.plank
+  record.F_S = snapshot.byExercise.squat
+  record.F_U = snapshot.byExercise.pushup
+  record.F_D = snapshot.byExercise.deadhang
+  record.F_DB = snapshot.byExercise.dumbbell
   record.F_total_raw = snapshot.F_total_raw
   return { record, records: [...history, record, ...later].toSorted((a, b) => a.date.localeCompare(b.date)) }
 }

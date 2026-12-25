@@ -29,11 +29,11 @@ const params: FatigueParams = {
 }
 
 const baseTargets: BaseTargets = {
-  base_P: 60,
-  base_S: 20,
-  base_U: 15,
-  base_D: 30,
-  base_DB: 10,
+  plank: 60,
+  squat: 20,
+  pushup: 15,
+  deadhang: 30,
+  dumbbell: 10,
 }
 
 function dailyRecord(
@@ -114,10 +114,10 @@ test('computes ramp penalty from clipped positive ramp only', () => {
   expect(computeRampPenalty(100, 50)).toBeCloseTo(0)
 })
 
-test('computeSharedFatigueRaw(F_P, F_S, F_U, F_D, F_DB) returns 5-exercise weighted formula', () => {
+test('computeSharedFatigueRaw returns the 5-exercise weighted formula', () => {
   const allOnes = 0.18 + 0.23 + 0.23 + 0.18 + 0.18
     + 0.04 + 0.04 + 0.03 + 0.03 + 0.03 + 0.03 + 0.03 + 0.03 + 0.03 + 0.02
-  expect(computeSharedFatigueRaw(1.0, 1.0, 1.0, 1.0, 1.0)).toBeCloseTo(allOnes)
+  expect(computeSharedFatigueRaw({ plank: 1.0, squat: 1.0, pushup: 1.0, deadhang: 1.0, dumbbell: 1.0 })).toBeCloseTo(allOnes)
   const expected = (
     0.18 * 0.5
     + 0.23 * 1.0
@@ -135,7 +135,7 @@ test('computeSharedFatigueRaw(F_P, F_S, F_U, F_D, F_DB) returns 5-exercise weigh
     + 0.03 * 0 * 0.3
     + 0.02 * 0.2 * 0.3
   )
-  expect(computeSharedFatigueRaw(0.5, 1.0, 0, 0.2, 0.3)).toBeCloseTo(expected)
+  expect(computeSharedFatigueRaw({ plank: 0.5, squat: 1.0, pushup: 0, deadhang: 0.2, dumbbell: 0.3 })).toBeCloseTo(expected)
 })
 
 test('computes clipped body factors from PRD', () => {
@@ -175,16 +175,16 @@ test('computeFatigueSeries decays EWMA during gap days', () => {
 
   // After gap days, EWMA decays before the second record is processed,
   // so the fatigue at record 2 should be lower with a gap
-  expect(gapSeries[1]?.F_P).toBeLessThan(consecutiveSeries[1]?.F_P)
-  expect(gapSeries[1]?.F_S).toBeLessThan(consecutiveSeries[1]?.F_S)
+  expect(gapSeries[1]?.byExercise.plank).toBeLessThan(consecutiveSeries[1]?.byExercise.plank)
+  expect(gapSeries[1]?.byExercise.squat).toBeLessThan(consecutiveSeries[1]?.byExercise.squat)
 })
 
 test('returns base targets when there is no history', () => {
   const plan = computeTomorrowPlan([], params, baseTargets)
-  expect(plan.plank_target_sec).toBe(60)
-  expect(plan.squat_target_reps).toBe(20)
-  expect(plan.pushup_target_reps).toBe(15)
-  expect(plan.deadhang_target_sec).toBe(30)
+  expect(plan.exercises.plank.target).toBe(60)
+  expect(plan.exercises.squat.target).toBe(20)
+  expect(plan.exercises.pushup.target).toBe(15)
+  expect(plan.exercises.deadhang.target).toBe(30)
 })
 
 test('decreases targets by 10% after 3-day failure streak per exercise', () => {
@@ -198,8 +198,8 @@ test('decreases targets by 10% after 3-day failure streak per exercise', () => {
     baseTargets,
   )
 
-  expect(plan.plank_target_sec).toBe(54)
-  expect(plan.squat_target_reps).toBe(18)
+  expect(plan.exercises.plank.target).toBe(54)
+  expect(plan.exercises.squat.target).toBe(18)
 })
 
 test('hasFailureStreak detects deadhang 3-day failure streak', () => {
@@ -208,7 +208,7 @@ test('hasFailureStreak detects deadhang 3-day failure streak', () => {
     deadhang: { target_sec: 30, actual_sec: 10, success: false },
   }))
   const plan = computeTomorrowPlan(records, params, baseTargets)
-  expect(plan.deadhang_target_sec).toBe(27) // 30 * 0.9 = 27
+  expect(plan.exercises.deadhang.target).toBe(27) // 30 * 0.9 = 27
 })
 
 test('sets overload warning when latest F_total_raw is above historical 95th percentile', () => {
@@ -248,12 +248,12 @@ test('computeTomorrowPlan applies success_progression (+5%) for successful exerc
   const records = [...base, ...tail] // 17 + 4 = 21 records, gap at Jan18
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-01-23')
 
-  expect(plan.plank_target_sec).toBe(105)
-  expect(plan.squat_target_reps).toBe(21)
-  expect(plan.pushup_target_reps).toBe(21)
-  expect(plan.plank_reason).toBe('success_progression')
-  expect(plan.squat_reason).toBe('success_progression')
-  expect(plan.pushup_reason).toBe('success_progression')
+  expect(plan.exercises.plank.target).toBe(105)
+  expect(plan.exercises.squat.target).toBe(21)
+  expect(plan.exercises.pushup.target).toBe(21)
+  expect(plan.exercises.plank.reason).toBe('success_progression')
+  expect(plan.exercises.squat.reason).toBe('success_progression')
+  expect(plan.exercises.pushup.reason).toBe('success_progression')
 })
 
 test('computeTomorrowPlan applies beginner_ramp (+3%) for new users (beginner phase)', () => {
@@ -268,10 +268,10 @@ test('computeTomorrowPlan applies beginner_ramp (+3%) for new users (beginner ph
     baseTargets,
   )
 
-  expect(plan.plank_target_sec).toBe(103) // 100 * 1.03
-  expect(plan.squat_target_reps).toBe(21) // 20 * 1.03 = 20.6 → 21
-  expect(plan.plank_reason).toBe('beginner_ramp')
-  expect(plan.squat_reason).toBe('beginner_ramp')
+  expect(plan.exercises.plank.target).toBe(103) // 100 * 1.03
+  expect(plan.exercises.squat.target).toBe(21) // 20 * 1.03 = 20.6 → 21
+  expect(plan.exercises.plank.reason).toBe('beginner_ramp')
+  expect(plan.exercises.squat.reason).toBe('beginner_ramp')
 })
 
 test('computeTomorrowPlan holds target for unsuccessful exercise (not_met_hold)', () => {
@@ -286,12 +286,12 @@ test('computeTomorrowPlan holds target for unsuccessful exercise (not_met_hold)'
     baseTargets,
   )
 
-  expect(plan.plank_target_sec).toBe(100)
-  expect(plan.squat_target_reps).toBe(20)
-  expect(plan.pushup_target_reps).toBe(20)
-  expect(plan.plank_reason).toBe('not_met_hold')
-  expect(plan.squat_reason).toBe('not_met_hold')
-  expect(plan.pushup_reason).toBe('not_met_hold')
+  expect(plan.exercises.plank.target).toBe(100)
+  expect(plan.exercises.squat.target).toBe(20)
+  expect(plan.exercises.pushup.target).toBe(20)
+  expect(plan.exercises.plank.reason).toBe('not_met_hold')
+  expect(plan.exercises.squat.reason).toBe('not_met_hold')
+  expect(plan.exercises.pushup.reason).toBe('not_met_hold')
 })
 
 test('computeTomorrowPlan applies streak_moderate (+3%) for 7+ consecutive days (non-beginner, after recovery reset)', () => {
@@ -316,10 +316,10 @@ test('computeTomorrowPlan applies streak_moderate (+3%) for 7+ consecutive days 
   // Habit streak: Jan1-Jan22 all have records (22 consecutive) >= 7 → streak_moderate.
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-01-23')
 
-  expect(plan.plank_target_sec).toBe(103) // 100 * 1.03
-  expect(plan.squat_target_reps).toBe(21) // 20 * 1.03 = 20.6 → 21
-  expect(plan.plank_reason).toBe('streak_moderate')
-  expect(plan.squat_reason).toBe('streak_moderate')
+  expect(plan.exercises.plank.target).toBe(103) // 100 * 1.03
+  expect(plan.exercises.squat.target).toBe(21) // 20 * 1.03 = 20.6 → 21
+  expect(plan.exercises.plank.reason).toBe('streak_moderate')
+  expect(plan.exercises.squat.reason).toBe('streak_moderate')
 })
 
 test('failure streak has priority over success_progression', () => {
@@ -331,9 +331,9 @@ test('failure streak has priority over success_progression', () => {
   }))
   const plan = computeTomorrowPlan(records, params, baseTargets)
 
-  expect(plan.plank_target_sec).toBe(90)
-  expect(plan.squat_target_reps).toBe(18)
-  expect(plan.pushup_target_reps).toBe(18)
+  expect(plan.exercises.plank.target).toBe(90)
+  expect(plan.exercises.squat.target).toBe(18)
+  expect(plan.exercises.pushup.target).toBe(18)
 })
 
 test('fatigue hold has priority over success_progression', () => {
@@ -357,9 +357,9 @@ test('fatigue hold has priority over success_progression', () => {
   )
 
   expect(plan.fatigue).toBeGreaterThan(0.85)
-  expect(plan.plank_target_sec).toBe(800)
-  expect(plan.squat_target_reps).toBe(300)
-  expect(plan.pushup_target_reps).toBe(100)
+  expect(plan.exercises.plank.target).toBe(800)
+  expect(plan.exercises.squat.target).toBe(300)
+  expect(plan.exercises.pushup.target).toBe(100)
 })
 
 test('computeTomorrowPlan returns beginner_ramp reason codes for new users', () => {
@@ -376,10 +376,10 @@ test('computeTomorrowPlan returns beginner_ramp reason codes for new users', () 
     baseTargets,
   )
 
-  expect(plan.plank_reason).toBe('beginner_ramp')
-  expect(plan.squat_reason).toBe('beginner_ramp')
-  expect(plan.pushup_reason).toBe('beginner_ramp')
-  expect(plan.deadhang_reason).toBe('beginner_ramp')
+  expect(plan.exercises.plank.reason).toBe('beginner_ramp')
+  expect(plan.exercises.squat.reason).toBe('beginner_ramp')
+  expect(plan.exercises.pushup.reason).toBe('beginner_ramp')
+  expect(plan.exercises.deadhang.reason).toBe('beginner_ramp')
 })
 
 test('computeMissedDays returns correct gap for skipped days', () => {
@@ -405,14 +405,14 @@ test('computeTomorrowPlan reduces targets by 5% per missed day', () => {
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-02-19')
 
   // 2 missed days = 10% decay
-  expect(plan.plank_target_sec).toBe(90)   // 100 * 0.9
-  expect(plan.squat_target_reps).toBe(36)  // 40 * 0.9
-  expect(plan.pushup_target_reps).toBe(27) // 30 * 0.9
-  expect(plan.deadhang_target_sec).toBe(36) // 40 * 0.9
-  expect(plan.plank_reason).toBe('missed_day_decay')
-  expect(plan.squat_reason).toBe('missed_day_decay')
-  expect(plan.pushup_reason).toBe('missed_day_decay')
-  expect(plan.deadhang_reason).toBe('missed_day_decay')
+  expect(plan.exercises.plank.target).toBe(90)   // 100 * 0.9
+  expect(plan.exercises.squat.target).toBe(36)  // 40 * 0.9
+  expect(plan.exercises.pushup.target).toBe(27) // 30 * 0.9
+  expect(plan.exercises.deadhang.target).toBe(36) // 40 * 0.9
+  expect(plan.exercises.plank.reason).toBe('missed_day_decay')
+  expect(plan.exercises.squat.reason).toBe('missed_day_decay')
+  expect(plan.exercises.pushup.reason).toBe('missed_day_decay')
+  expect(plan.exercises.deadhang.reason).toBe('missed_day_decay')
 })
 
 test('missed day decay caps at 30%', () => {
@@ -420,8 +420,8 @@ test('missed day decay caps at 30%', () => {
   // 10 missed days → capped at 30%
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-02-12')
 
-  expect(plan.plank_target_sec).toBe(70) // 100 * 0.7
-  expect(plan.squat_target_reps).toBe(28) // 40 * 0.7
+  expect(plan.exercises.plank.target).toBe(70) // 100 * 0.7
+  expect(plan.exercises.squat.target).toBe(28) // 40 * 0.7
 })
 
 test('missed day decay does not reduce below base target', () => {
@@ -429,9 +429,9 @@ test('missed day decay does not reduce below base target', () => {
   const records = [dailyRecord('2026-02-01', 65, 65, true, 22, 22, true)]
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-02-08')
 
-  expect(plan.squat_target_reps).toBe(20) // floored at base_S=20
-  expect(plan.plank_target_sec).toBe(60)  // 65*0.7=45.5 → floored at base_P=60
-  expect(plan.squat_reason).toBe('missed_day_decay')
+  expect(plan.exercises.squat.target).toBe(20) // floored at base squat=20
+  expect(plan.exercises.plank.target).toBe(60)  // 65*0.7=45.5 → floored at base plank=60
+  expect(plan.exercises.squat.reason).toBe('missed_day_decay')
 })
 
 test('computeTomorrowPlan reduces target by 5% for exactly 1 missed day', () => {
@@ -445,9 +445,9 @@ test('computeTomorrowPlan reduces target by 5% for exactly 1 missed day', () => 
   // 1 missed day (Feb 17 skipped, target is Feb 18)
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-02-18')
 
-  expect(plan.plank_target_sec).toBe(95)   // 100 * 0.95
-  expect(plan.squat_target_reps).toBe(38)  // 40 * 0.95
-  expect(plan.plank_reason).toBe('missed_day_decay')
+  expect(plan.exercises.plank.target).toBe(95)   // 100 * 0.95
+  expect(plan.exercises.squat.target).toBe(38)  // 40 * 0.95
+  expect(plan.exercises.plank.reason).toBe('missed_day_decay')
 })
 
 test('missed day decay takes priority over high fatigue hold', () => {
@@ -473,12 +473,12 @@ test('missed day decay takes priority over high fatigue hold', () => {
   // target Feb 15 = day after last record (Feb 14), gap=0, last streak of training < 5
   const basePlan = computeTomorrowPlan(records, params, baseTargets, '2026-02-15')
   expect(basePlan.fatigue).toBeGreaterThan(0.85)
-  expect(basePlan.plank_reason).toBe('high_fatigue_hold')
+  expect(basePlan.exercises.plank.reason).toBe('high_fatigue_hold')
 
   // Now with 3 missed days → missed_day_decay should win (gap breaks recovery)
   const decayPlan = computeTomorrowPlan(records, params, baseTargets, '2026-02-18')
-  expect(decayPlan.plank_reason).toBe('missed_day_decay')
-  expect(decayPlan.plank_target_sec).toBeLessThan(basePlan.plank_target_sec)
+  expect(decayPlan.exercises.plank.reason).toBe('missed_day_decay')
+  expect(decayPlan.exercises.plank.target).toBeLessThan(basePlan.exercises.plank.target)
 })
 
 test('missed day decay does not raise target when lastTarget is below baseTarget', () => {
@@ -489,19 +489,19 @@ test('missed day decay does not raise target when lastTarget is below baseTarget
   ]
   // First verify failure_streak reduces squat below base
   const streakPlan = computeTomorrowPlan(records, params, baseTargets, '2026-02-17')
-  expect(streakPlan.squat_reason).toBe('failure_streak')
-  expect(streakPlan.squat_target_reps).toBeLessThan(baseTargets.base_S)
+  expect(streakPlan.exercises.squat.reason).toBe('failure_streak')
+  expect(streakPlan.exercises.squat.target).toBeLessThan(baseTargets.squat)
 
   // Now simulate: user worked out at the reduced target, then missed 2 days
   const afterStreak = [
     ...records,
-    dailyRecord('2026-02-17', 50, 50, true, streakPlan.squat_target_reps, streakPlan.squat_target_reps, true),
+    dailyRecord('2026-02-17', 50, 50, true, streakPlan.exercises.squat.target, streakPlan.exercises.squat.target, true),
   ]
   const decayPlan = computeTomorrowPlan(afterStreak, params, baseTargets, '2026-02-20')
-  expect(decayPlan.squat_reason).toBe('missed_day_decay')
+  expect(decayPlan.exercises.squat.reason).toBe('missed_day_decay')
   // Should NOT raise above the last target
   const lastSquatTarget = afterStreak.at(-1)?.squat.target_reps ?? 0
-  expect(decayPlan.squat_target_reps).toBeLessThanOrEqual(lastSquatTarget)
+  expect(decayPlan.exercises.squat.target).toBeLessThanOrEqual(lastSquatTarget)
 })
 
 test('failure streak takes priority over missed day decay', () => {
@@ -513,8 +513,8 @@ test('failure streak takes priority over missed day decay', () => {
   // 3 missed days + failure streak → failure streak wins
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-02-20')
 
-  expect(plan.plank_target_sec).toBe(90) // failure_streak: 100 * 0.9
-  expect(plan.plank_reason).toBe('failure_streak')
+  expect(plan.exercises.plank.target).toBe(90) // failure_streak: 100 * 0.9
+  expect(plan.exercises.plank.reason).toBe('failure_streak')
 })
 
 // computeConsecutiveDays tests
@@ -566,11 +566,11 @@ test('computeConsecutiveDays — no record on currentDate returns 0', () => {
 
 test('empty history default reason is success_progression', () => {
   const plan = computeTomorrowPlan([], params, baseTargets)
-  expect(plan.plank_reason).toBe('success_progression')
-  expect(plan.squat_reason).toBe('success_progression')
-  expect(plan.pushup_reason).toBe('success_progression')
-  expect(plan.deadhang_reason).toBe('success_progression')
-  expect(plan.dumbbell_reason).toBe('success_progression')
+  expect(plan.exercises.plank.reason).toBe('success_progression')
+  expect(plan.exercises.squat.reason).toBe('success_progression')
+  expect(plan.exercises.pushup.reason).toBe('success_progression')
+  expect(plan.exercises.deadhang.reason).toBe('success_progression')
+  expect(plan.exercises.dumbbell.reason).toBe('success_progression')
 })
 
 // ─── Recovery day logic ──────────────────────────────────────────────────────
@@ -644,11 +644,11 @@ test('computeTomorrowPlan — recovery day produces reduced targets and recovery
   const plan = computeTomorrowPlan(records, params, baseTargets, nextDate)
 
   expect(plan.day_type).toBe('recovery')
-  expect(plan.plank_reason).toBe('recovery_day')
-  expect(plan.squat_reason).toBe('recovery_day')
+  expect(plan.exercises.plank.reason).toBe('recovery_day')
+  expect(plan.exercises.squat.reason).toBe('recovery_day')
   // Recovery target = max(base, round(lastTarget * RECOVERY_LOAD_FACTOR))
-  expect(plan.plank_target_sec).toBe(Math.max(baseTargets.base_P, Math.round(80 * RECOVERY_LOAD_FACTOR)))
-  expect(plan.squat_target_reps).toBe(Math.max(baseTargets.base_S, Math.round(30 * RECOVERY_LOAD_FACTOR)))
+  expect(plan.exercises.plank.target).toBe(Math.max(baseTargets.plank, Math.round(80 * RECOVERY_LOAD_FACTOR)))
+  expect(plan.exercises.squat.target).toBe(Math.max(baseTargets.squat, Math.round(30 * RECOVERY_LOAD_FACTOR)))
 })
 
 test('computeTomorrowPlan — weekly cap limits growth toward date-based baseline', () => {
@@ -675,7 +675,7 @@ test('computeTomorrowPlan — weekly cap limits growth toward date-based baselin
   ] // 4+4+4+4+4+2 = 22 records
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-01-28')
 
-  expect(plan.plank_target_sec).toBe(168)
+  expect(plan.exercises.plank.target).toBe(168)
   expect(plan.day_type).toBe('training')
 })
 
@@ -705,8 +705,8 @@ test('computeTomorrowPlan — weekly cap holds target when 7-day baseline is wel
   // Target Jan28: last 2 consecutive (Jan26-27) < 5 → training day; gap before Jan26 resets
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-01-28')
 
-  expect(plan.plank_target_sec).toBe(250)
-  expect(plan.plank_reason).toBe('weekly_cap_hold')
+  expect(plan.exercises.plank.target).toBe(250)
+  expect(plan.exercises.plank.reason).toBe('weekly_cap_hold')
   expect(plan.day_type).toBe('training')
 })
 
@@ -720,6 +720,16 @@ test('computeTomorrowPlan — weekly cap does not apply when fewer than 7-day-ol
   ]
   const plan = computeTomorrowPlan(records, params, baseTargets, '2026-01-04')
   // No weekly cap (no baseline 7+ days ago) → raw beginner_ramp applies
-  expect(plan.plank_reason).toBe('beginner_ramp')
-  expect(plan.plank_target_sec).toBeGreaterThan(69) // progression without cap
+  expect(plan.exercises.plank.reason).toBe('beginner_ramp')
+  expect(plan.exercises.plank.target).toBeGreaterThan(69) // progression without cap
+})
+
+test('records from before dumbbell curls start that exercise at its base target', () => {
+  const records = ['2026-02-01', '2026-02-02', '2026-02-03'].map((date) => ({
+    ...dailyRecord(date, 60, 60, true, 20, 20, true),
+    dumbbell: null,
+  }))
+
+  expect(computeFatigueSeries(records, params, baseTargets).at(-1)?.byExercise.dumbbell).toBe(0)
+  expect(computeTomorrowPlan(records, params, baseTargets).exercises.dumbbell).toEqual({ target: 10, reason: 'not_met_hold' })
 })

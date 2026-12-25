@@ -2,20 +2,24 @@ import type {
   BaseTargets,
   DailyRecord,
   DayType,
-  ExerciseRecord,
+  ExercisePlan,
   FatigueParams,
   FatigueSnapshot,
-  PushupRecord,
   RecommendationReason,
   TomorrowPlan,
 } from '../types'
+import { isTimedExercise, type ExerciseId } from '../storage/settings'
 import { addDaysToDateKey } from '../utils/date-key'
+import { exerciseResult, perExercise } from './exercise-result'
 
-export const ALPHA_P = 0.35
-export const ALPHA_S = 0.40
-export const ALPHA_U = 0.45
-export const ALPHA_D = 0.35
-export const ALPHA_DB = 0.40
+// Weight of a new day in an exercise's EWMA fatigue
+const ALPHA: Record<ExerciseId, number> = {
+  plank: 0.35,
+  squat: 0.40,
+  pushup: 0.45,
+  deadhang: 0.35,
+  dumbbell: 0.40,
+}
 export const MEDIAN_INITIAL = 0.9
 
 const FATIGUE_SCALE = 2.2
@@ -68,7 +72,8 @@ export function updateEWMA(alpha: number, prevFatigue: number, load: number): nu
   return alpha * load + (1 - alpha) * prevFatigue
 }
 
-export function computeSharedFatigueRaw(F_P: number, F_S: number, F_U: number, F_D: number, F_DB: number): number {
+export function computeSharedFatigueRaw(byExercise: Record<ExerciseId, number>): number {
+  const { plank: F_P, squat: F_S, pushup: F_U, deadhang: F_D, dumbbell: F_DB } = byExercise
   return (
     0.18 * F_P
     + 0.23 * F_S
@@ -124,9 +129,6 @@ function getRecentMedian(adjustedHistory: number[]): number {
   if (adjustedHistory.length === 0) return MEDIAN_INITIAL
   return median(adjustedHistory.slice(-MEDIAN_WINDOW))
 }
-
-const NEUTRAL_PUSHUP: PushupRecord = { target_reps: 15, actual_reps: 15, success: true }
-const NEUTRAL_DEADHANG: ExerciseRecord = { target_sec: 30, actual_sec: 30, success: true }
 
 export function computeConsecutiveDays(records: DailyRecord[], currentDate: string): number {
   const filtered = records
@@ -208,66 +210,35 @@ export function computeFatigueSeries(
   const sorted = sortByDateAscending(records)
   const snapshots: FatigueSnapshot[] = []
 
-  let F_P = 0
-  let F_S = 0
-  let F_U = 0
-  let F_D = 0
-  let F_DB = 0
+  let byExercise = perExercise(() => 0)
   let previous: DailyRecord | null = null
   const adjustedHistory: number[] = []
   const weightFactor = computeWeightFactor(params.weight_kg)
   const ageFactor = computeAgeFactor(params.age)
 
   for (const record of sorted) {
-    // Decay EWMA for each gap day (rest day = load 0 → F *= (1-alpha)^gap)
-    if (previous) {
-      const gap = computeMissedDays(previous.date, record.date)
-      F_P *= (1 - ALPHA_P) ** gap
-      F_S *= (1 - ALPHA_S) ** gap
-      F_U *= (1 - ALPHA_U) ** gap
-      F_D *= (1 - ALPHA_D) ** gap
-      F_DB *= (1 - ALPHA_DB) ** gap
-    }
+    const before = previous
+    const gap = before ? computeMissedDays(before.date, record.date) : 0
 
-    const pushup = record.pushup ?? NEUTRAL_PUSHUP
-    const deadhang = record.deadhang ?? NEUTRAL_DEADHANG
-    const dumbbell = record.dumbbell
+    byExercise = perExercise((id) => {
+      // Decay EWMA for each gap day (rest day = load 0 → F *= (1-alpha)^gap)
+      const decayed = byExercise[id] * (1 - ALPHA[id]) ** gap
+      const result = exerciseResult(record, id)
+      if (!result) return updateEWMA(ALPHA[id], decayed, 0)
 
-    const plankLoad = computeLoad(record.plank.actual_sec, record.plank.target_sec, baseTargets.base_P)
-    const squatLoad = computeLoad(record.squat.actual_reps, record.squat.target_reps, baseTargets.base_S)
-    const pushupLoad = computeLoad(pushup.actual_reps, pushup.target_reps, baseTargets.base_U)
-    const deadhangLoad = computeLoad(deadhang.actual_sec, deadhang.target_sec, baseTargets.base_D)
-    const dumbbellLoad = dumbbell ? computeLoad(dumbbell.actual_reps, dumbbell.target_reps, baseTargets.base_DB) : 0
+      const load = computeLoad(result.actual, result.target, baseTargets[id])
+      const previousTarget = before && (exerciseResult(before, id)?.target ?? baseTargets[id])
+      const rampPenalty = previousTarget === null ? 0 : computeRampPenalty(previousTarget, result.target)
+      return updateEWMA(ALPHA[id], decayed, load + rampPenalty)
+    })
 
-    const plankRampPenalty = previous
-      ? computeRampPenalty(previous.plank.target_sec, record.plank.target_sec)
-      : 0
-    const squatRampPenalty = previous
-      ? computeRampPenalty(previous.squat.target_reps, record.squat.target_reps)
-      : 0
-    const pushupRampPenalty = previous
-      ? computeRampPenalty((previous.pushup ?? { target_reps: 15 }).target_reps, pushup.target_reps)
-      : 0
-    const deadhangRampPenalty = previous
-      ? computeRampPenalty((previous.deadhang ?? { target_sec: 30 }).target_sec, deadhang.target_sec)
-      : 0
-    const dumbbellRampPenalty = (previous && dumbbell)
-      ? computeRampPenalty((previous.dumbbell ?? { target_reps: 10 }).target_reps, dumbbell.target_reps)
-      : 0
-
-    F_P = updateEWMA(ALPHA_P, F_P, plankLoad + plankRampPenalty)
-    F_S = updateEWMA(ALPHA_S, F_S, squatLoad + squatRampPenalty)
-    F_U = updateEWMA(ALPHA_U, F_U, pushupLoad + pushupRampPenalty)
-    F_D = updateEWMA(ALPHA_D, F_D, deadhangLoad + deadhangRampPenalty)
-    F_DB = updateEWMA(ALPHA_DB, F_DB, dumbbellLoad + dumbbellRampPenalty)
-
-    const F_total_raw = computeSharedFatigueRaw(F_P, F_S, F_U, F_D, F_DB)
+    const F_total_raw = computeSharedFatigueRaw(byExercise)
     const F_total_adj = F_total_raw * weightFactor * ageFactor
     const median_m = getRecentMedian(adjustedHistory)
     const fatigue = computeFatigueScore(F_total_adj, median_m)
 
     adjustedHistory.push(F_total_adj)
-    snapshots.push({ F_P, F_S, F_U, F_D, F_DB, F_total_raw, F_total_adj, fatigue, median_m })
+    snapshots.push({ byExercise, F_total_raw, F_total_adj, fatigue, median_m })
     previous = record
   }
 
@@ -287,16 +258,10 @@ export function percentile(values: number[], p: number): number {
   return lowerValue * (1 - weight) + upperValue * weight
 }
 
-function hasFailureStreak(records: DailyRecord[], exercise: 'plank' | 'squat' | 'pushup' | 'deadhang' | 'dumbbell'): boolean {
+function hasFailureStreak(records: DailyRecord[], id: ExerciseId): boolean {
   if (records.length < FAILURE_STREAK_DAYS) return false
   const tail = sortByDateAscending(records).slice(-FAILURE_STREAK_DAYS)
-  return tail.every((record) => {
-    if (exercise === 'plank') return !record.plank.success
-    if (exercise === 'squat') return !record.squat.success
-    if (exercise === 'pushup') return !(record.pushup ?? { success: true }).success
-    if (exercise === 'dumbbell') return record.dumbbell ? !record.dumbbell.success : false
-    return !(record.deadhang ?? { success: true }).success
-  })
+  return tail.every((record) => exerciseResult(record, id)?.success === false)
 }
 
 export function computeMissedDays(lastRecordDate: string, targetDate: string): number {
@@ -320,7 +285,7 @@ function computeNextTargetValue(
   weeklyBaseline: number | null,
   isBeginnerPhase: boolean,
   weeklyCap: number,
-): { target: number, reason: RecommendationReason } {
+): ExercisePlan {
   if (failureStreak) {
     return {
       target: Math.max(1, Math.round(lastTarget * FAILURE_DECREASE_FACTOR)),
@@ -388,23 +353,8 @@ export function computeTomorrowPlan(
   targetDate?: string,
 ): TomorrowPlan {
   const emptyPlan: TomorrowPlan = {
-    plank_target_sec: baseTargets.base_P,
-    squat_target_reps: baseTargets.base_S,
-    pushup_target_reps: baseTargets.base_U,
-    deadhang_target_sec: baseTargets.base_D,
-    dumbbell_target_reps: baseTargets.base_DB,
-    plank_reason: 'success_progression',
-    squat_reason: 'success_progression',
-    pushup_reason: 'success_progression',
-    deadhang_reason: 'success_progression',
-    dumbbell_reason: 'success_progression',
+    exercises: perExercise((id) => ({ target: baseTargets[id], reason: 'success_progression' })),
     fatigue: 0,
-    F_P: 0,
-    F_S: 0,
-    F_U: 0,
-    F_D: 0,
-    F_DB: 0,
-    F_total_raw: 0,
     overload_warning: false,
     day_type: 'training',
   }
@@ -428,12 +378,6 @@ export function computeTomorrowPlan(
   const effectiveTargetDate = targetDate ?? addDaysToDateKey(lastRecord.date, 1)
   const dayType = computeDayType(sorted, effectiveTargetDate, isBeginnerPhase)
 
-  const plankFailureStreak = hasFailureStreak(sorted, 'plank')
-  const squatFailureStreak = hasFailureStreak(sorted, 'squat')
-  const pushupFailureStreak = hasFailureStreak(sorted, 'pushup')
-  const deadhangFailureStreak = hasFailureStreak(sorted, 'deadhang')
-  const dumbbellFailureStreak = hasFailureStreak(sorted, 'dumbbell')
-
   const missedDays = targetDate ? computeMissedDays(lastRecord.date, targetDate) : 0
   const consecutiveDays = computeConsecutiveDays(sorted, lastRecord.date)
 
@@ -449,118 +393,34 @@ export function computeTomorrowPlan(
   // After a recovery day, lastRecord carries 50% targets; look back to the preceding training record.
   const lastTrainingRecord = [...sorted].reverse().find(r => (r.day_type ?? 'training') === 'training') ?? lastRecord
 
-  const lastPushup = lastTrainingRecord.pushup ?? { target_reps: baseTargets.base_U, actual_reps: baseTargets.base_U, success: true }
-  const lastDeadhang = lastTrainingRecord.deadhang ?? { target_sec: baseTargets.base_D, actual_sec: baseTargets.base_D, success: true }
-  const lastDumbbell = lastTrainingRecord.dumbbell ?? { target_reps: baseTargets.base_DB, actual_reps: 0, success: false }
+  const exercises = perExercise((id): ExercisePlan => {
+    const base = baseTargets[id]
+    const last = exerciseResult(lastTrainingRecord, id) ?? { target: base, success: false }
 
-  // On recovery days, override all targets with reduced load
-  if (dayType === 'recovery') {
-    const recoveryTarget = (last: number, base: number) =>
-      Math.max(base, Math.round(last * RECOVERY_LOAD_FACTOR))
-    return {
-      plank_target_sec: recoveryTarget(lastTrainingRecord.plank.target_sec, baseTargets.base_P),
-      squat_target_reps: recoveryTarget(lastTrainingRecord.squat.target_reps, baseTargets.base_S),
-      pushup_target_reps: recoveryTarget(lastPushup.target_reps, baseTargets.base_U),
-      deadhang_target_sec: recoveryTarget(lastDeadhang.target_sec, baseTargets.base_D),
-      dumbbell_target_reps: recoveryTarget(lastDumbbell.target_reps, baseTargets.base_DB),
-      plank_reason: 'recovery_day',
-      squat_reason: 'recovery_day',
-      pushup_reason: 'recovery_day',
-      deadhang_reason: 'recovery_day',
-      dumbbell_reason: 'recovery_day',
-      fatigue: latest.fatigue,
-      F_P: latest.F_P,
-      F_S: latest.F_S,
-      F_U: latest.F_U,
-      F_D: latest.F_D,
-      F_DB: latest.F_DB,
-      F_total_raw: latest.F_total_raw,
-      overload_warning: false,
-      day_type: 'recovery',
+    // On recovery days, override all targets with reduced load
+    if (dayType === 'recovery') {
+      return { target: Math.max(base, Math.round(last.target * RECOVERY_LOAD_FACTOR)), reason: 'recovery_day' }
     }
-  }
 
-  const plankRecommendation = computeNextTargetValue(
-    lastTrainingRecord.plank.target_sec,
-    latest.fatigue,
-    plankFailureStreak,
-    lastTrainingRecord.plank.success,
-    consecutiveDays,
-    missedDays,
-    baseTargets.base_P,
-    weeklyRecord?.plank.target_sec ?? null,
-    isBeginnerPhase,
-    WEEKLY_CAP_TIMED,
-  )
-  const squatRecommendation = computeNextTargetValue(
-    lastTrainingRecord.squat.target_reps,
-    latest.fatigue,
-    squatFailureStreak,
-    lastTrainingRecord.squat.success,
-    consecutiveDays,
-    missedDays,
-    baseTargets.base_S,
-    weeklyRecord?.squat.target_reps ?? null,
-    isBeginnerPhase,
-    WEEKLY_CAP_REPS,
-  )
-  const pushupRecommendation = computeNextTargetValue(
-    lastPushup.target_reps,
-    latest.fatigue,
-    pushupFailureStreak,
-    lastPushup.success,
-    consecutiveDays,
-    missedDays,
-    baseTargets.base_U,
-    weeklyRecord?.pushup?.target_reps ?? null,
-    isBeginnerPhase,
-    WEEKLY_CAP_REPS,
-  )
-  const deadhangRecommendation = computeNextTargetValue(
-    lastDeadhang.target_sec,
-    latest.fatigue,
-    deadhangFailureStreak,
-    lastDeadhang.success,
-    consecutiveDays,
-    missedDays,
-    baseTargets.base_D,
-    weeklyRecord?.deadhang?.target_sec ?? null,
-    isBeginnerPhase,
-    WEEKLY_CAP_TIMED,
-  )
-  const dumbbellRecommendation = computeNextTargetValue(
-    lastDumbbell.target_reps,
-    latest.fatigue,
-    dumbbellFailureStreak,
-    lastDumbbell.success,
-    consecutiveDays,
-    missedDays,
-    baseTargets.base_DB,
-    weeklyRecord?.dumbbell?.target_reps ?? null,
-    isBeginnerPhase,
-    WEEKLY_CAP_REPS,
-  )
+    return computeNextTargetValue(
+      last.target,
+      latest.fatigue,
+      hasFailureStreak(sorted, id),
+      last.success,
+      consecutiveDays,
+      missedDays,
+      base,
+      weeklyRecord && (exerciseResult(weeklyRecord, id)?.target ?? null),
+      isBeginnerPhase,
+      isTimedExercise(id) ? WEEKLY_CAP_TIMED : WEEKLY_CAP_REPS,
+    )
+  })
 
   return {
-    plank_target_sec: plankRecommendation.target,
-    squat_target_reps: squatRecommendation.target,
-    pushup_target_reps: pushupRecommendation.target,
-    deadhang_target_sec: deadhangRecommendation.target,
-    dumbbell_target_reps: dumbbellRecommendation.target,
-    plank_reason: plankRecommendation.reason,
-    squat_reason: squatRecommendation.reason,
-    pushup_reason: pushupRecommendation.reason,
-    deadhang_reason: deadhangRecommendation.reason,
-    dumbbell_reason: dumbbellRecommendation.reason,
+    exercises,
     fatigue: latest.fatigue,
-    F_P: latest.F_P,
-    F_S: latest.F_S,
-    F_U: latest.F_U,
-    F_D: latest.F_D,
-    F_DB: latest.F_DB,
-    F_total_raw: latest.F_total_raw,
-    overload_warning: F_total_raw_history.length > 1 && latest.F_total_raw > previousThreshold,
-    day_type: 'training',
+    overload_warning: dayType === 'training' && F_total_raw_history.length > 1 && latest.F_total_raw > previousThreshold,
+    day_type: dayType,
   }
 }
 
@@ -572,11 +432,7 @@ export function computeLatestFatigueSnapshot(
   const latest = computeFatigueSeries(records, params, baseTargets).at(-1)
   if (latest) return latest
   return {
-    F_P: 0,
-    F_S: 0,
-    F_U: 0,
-    F_D: 0,
-    F_DB: 0,
+    byExercise: perExercise(() => 0),
     F_total_raw: 0,
     F_total_adj: 0,
     fatigue: 0,

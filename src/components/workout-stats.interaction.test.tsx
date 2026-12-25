@@ -118,6 +118,20 @@ test('switching range clears a day selection from the previous range', () => {
   expect(chart(view, '플랭크 차트').readout?.textContent).toBe('')
 })
 
+test('a period without workouts keeps the range buttons, so all records can be shown again', () => {
+  const today = getTodayDateKey()
+  const view = render(<WorkoutStats records={[record(addDaysToDateKey(today, -40), 60, 20)]} />)
+
+  for (const label of ['7일', '30일']) {
+    fireEvent.click(view.getByText(label))
+    expect(view.getByText('이 기간에는 기록이 없습니다.')).toBeTruthy()
+    expect(view.queryByLabelText('플랭크 차트')).toBeNull()
+
+    fireEvent.click(view.getByText('전체'))
+    expect(view.getByLabelText('플랭크 차트')).toBeTruthy()
+  }
+})
+
 test('selection follows the chosen date when records change', () => {
   const view = render(<WorkoutStats records={RECORDS} />)
   fireEvent.keyDown(chart(view, '플랭크 차트').svg, { key: 'End' })

@@ -1,7 +1,7 @@
 import type { ExerciseId } from '../storage/settings'
 import type { DailyRecord } from '../types'
 import { addDaysToDateKey, getTodayDateKey, isValidDateKey } from '../utils/date-key'
-import { actualOf } from './exercise-result'
+import { actualOf, perExercise } from './exercise-result'
 
 export type StatsRange = 'all' | '7d' | '30d'
 
@@ -29,16 +29,6 @@ export function filterRecordsByRange(
   const lowerBound = rangeStartDateKey(range, todayDateKey)
 
   return sorted.filter((record) => record.date >= lowerBound && record.date <= todayDateKey)
-}
-
-function perExercise(read: (id: ExerciseId) => number): Record<ExerciseId, number> {
-  return {
-    plank: read('plank'),
-    squat: read('squat'),
-    pushup: read('pushup'),
-    deadhang: read('deadhang'),
-    dumbbell: read('dumbbell'),
-  }
 }
 
 export function computeWorkoutTotals(records: DailyRecord[]): Record<ExerciseId, number> {

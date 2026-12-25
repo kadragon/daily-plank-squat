@@ -10,26 +10,26 @@ test('registration update runs immediately and on interval', () => {
     },
   } as unknown as ServiceWorkerRegistration
 
-  let scheduledCallback: (() => void) | null = null
-  let clearedId: number | null = null
+  const scheduledCallbacks: (() => void)[] = []
+  const clearedIds: number[] = []
 
   let onRegisteredSW: ((swUrl: string, reg: ServiceWorkerRegistration | undefined) => void) | undefined
 
   const cleanup = createPwaUpdater(
     (options) => {
-      onRegisteredSW = options.onRegisteredSW
+      onRegisteredSW = options?.onRegisteredSW
       return async () => {
         // no-op for this test
       }
     },
     {
       updateIntervalMs: 1234,
-      scheduleInterval: (callback, _delay) => {
-        scheduledCallback = callback
-        return 99 as unknown as ReturnType<typeof setInterval>
-      },
+      scheduleInterval: ((callback: () => void) => {
+        scheduledCallbacks.push(callback)
+        return 99
+      }) as unknown as typeof setInterval,
       clearScheduledInterval: (id) => {
-        clearedId = Number(id)
+        clearedIds.push(Number(id))
       },
     },
   )
@@ -38,11 +38,12 @@ test('registration update runs immediately and on interval', () => {
 
   expect(updateCalls).toEqual(['update'])
 
-  scheduledCallback?.()
+  expect(scheduledCallbacks).toHaveLength(1)
+  scheduledCallbacks[0]()
   expect(updateCalls).toEqual(['update', 'update'])
 
   cleanup()
-  expect(clearedId).toBe(99)
+  expect(clearedIds).toEqual([99])
 })
 
 test('registration update runs when app returns to foreground', () => {
@@ -55,17 +56,17 @@ test('registration update runs when app returns to foreground', () => {
   } as unknown as ServiceWorkerRegistration
 
   let onRegisteredSW: ((swUrl: string, reg: ServiceWorkerRegistration | undefined) => void) | undefined
-  let visibilityHandler: (() => void) | null = null
-  let removedVisibilityHandler: (() => void) | null = null
+  const addedHandlers: EventListenerOrEventListenerObject[] = []
+  const removedHandlers: EventListenerOrEventListenerObject[] = []
 
   const fakeDocument = {
-    visibilityState: 'hidden',
+    visibilityState: 'hidden' as DocumentVisibilityState,
     addEventListener: (
       type: string,
       callback: EventListenerOrEventListenerObject,
     ) => {
       if (type === 'visibilitychange') {
-        visibilityHandler = callback as () => void
+        addedHandlers.push(callback)
       }
     },
     removeEventListener: (
@@ -73,17 +74,14 @@ test('registration update runs when app returns to foreground', () => {
       callback: EventListenerOrEventListenerObject,
     ) => {
       if (type === 'visibilitychange') {
-        removedVisibilityHandler = callback as () => void
+        removedHandlers.push(callback)
       }
     },
-  } as unknown as Pick<
-    Document,
-    'visibilityState' | 'addEventListener' | 'removeEventListener'
-  >
+  }
 
   const cleanup = createPwaUpdater(
     (options) => {
-      onRegisteredSW = options.onRegisteredSW
+      onRegisteredSW = options?.onRegisteredSW
       return async () => {
         // no-op for this test
       }
@@ -97,9 +95,11 @@ test('registration update runs when app returns to foreground', () => {
   expect(updateCalls).toEqual(['update'])
 
   fakeDocument.visibilityState = 'visible'
-  visibilityHandler?.()
+  expect(addedHandlers).toHaveLength(1)
+  ;(addedHandlers[0] as () => void)()
   expect(updateCalls).toEqual(['update', 'update'])
 
   cleanup()
-  expect(removedVisibilityHandler).toBe(visibilityHandler)
+  expect(removedHandlers).toHaveLength(1)
+  expect(removedHandlers[0]).toBe(addedHandlers[0])
 })
