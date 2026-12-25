@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { Window } from 'happy-dom'
 import App from './app'
 import { planForDate } from './state/build-daily-record'
@@ -890,6 +890,97 @@ test('A failed completion can be retried without changing the count', async () =
   fireEvent.click(completeButton)
   await waitFor(() => expect(view.getByText('방금 저장됨')).toBeTruthy())
   expect(readStoredRecords()[0]?.squat_completed).toBe(true)
+})
+
+describe('App open in two tabs', () => {
+  const openTab = (view: 'plank' | 'squat' | 'pushup' | 'settings') => {
+    const { container } = render(<App initialView={view} />)
+    return { container, ...within(container) }
+  }
+
+  /** The browser tells every other tab that the stored records changed. */
+  const announceSave = () => fireEvent(window, Object.assign(new Event('storage'), { key: 'daily-records' }))
+
+  const setSquatTarget = (tab: ReturnType<typeof openTab>, value: string) =>
+    setNumberInputValue(tab.container.querySelector('#settings-target-squat') as Element, value)
+
+  test('Saving one exercise keeps the results another tab stored for the others', () => {
+    const first = openTab('squat')
+    const second = openTab('pushup')
+
+    fireEvent.click(first.getByRole('button', { name: '스쿼트 완료' }))
+    fireEvent.click(second.getByRole('button', { name: '5회 추가' }))
+
+    const [record] = readStoredRecords()
+    expect(record?.squat).toEqual({ target_reps: 20, actual_reps: 20, success: true })
+    expect(record?.squat_completed).toBe(true)
+    expect(record?.pushup.actual_reps).toBe(5)
+  })
+
+  test('After a save the tab goes on from the results another tab stored', () => {
+    const first = openTab('squat')
+    const second = openTab('pushup')
+
+    fireEvent.click(first.getByRole('button', { name: '5회 추가' }))
+    fireEvent.click(second.getByRole('button', { name: '1회 추가' }))
+    fireEvent.click(second.getByRole('button', { name: '스쿼트' }))
+    fireEvent.click(second.getByRole('button', { name: '1회 추가' }))
+
+    expect(readStoredRecords()[0]?.squat.actual_reps).toBe(6)
+  })
+
+  test('Changing a target keeps the result another tab stored for that exercise', () => {
+    const first = openTab('squat')
+    const second = openTab('settings')
+
+    fireEvent.click(first.getByRole('button', { name: '스쿼트 완료' }))
+    announceSave()
+    setSquatTarget(second, '24')
+
+    expect(readStoredRecords()[0]?.squat).toEqual({ target_reps: 24, actual_reps: 20, success: false })
+  })
+
+  test('A value this tab saved before is stored again after another tab changed it', () => {
+    const first = openTab('settings')
+    const second = openTab('settings')
+
+    setSquatTarget(first, '24')
+    announceSave()
+    setSquatTarget(second, '25')
+    announceSave()
+    setSquatTarget(first, '24')
+
+    expect(readStoredRecords()[0]?.squat.target_reps).toBe(24)
+  })
+
+  test('A result that could not be stored is kept when another tab saves', () => {
+    const first = openTab('squat')
+    const second = openTab('pushup')
+
+    withFailingStorage(() => fireEvent.click(first.getByRole('button', { name: '스쿼트 완료' })))
+    fireEvent.click(second.getByRole('button', { name: '5회 추가' }))
+    announceSave()
+    fireEvent.click(first.getByRole('button', { name: '플랭크' }))
+    fireEvent.click(first.getByRole('button', { name: '덤벨 컬' }))
+    fireEvent.click(first.getByRole('button', { name: '1회 추가' }))
+
+    const [record] = readStoredRecords()
+    expect(record?.squat_completed).toBe(true)
+    expect(record?.pushup.actual_reps).toBe(5)
+    expect(record?.dumbbell?.actual_reps).toBe(1)
+  })
+
+  test('A running timer goes on when another tab saves', () => {
+    happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+    const first = openTab('plank')
+    const second = openTab('pushup')
+
+    fireEvent.click(first.getByRole('button', { name: '시작' }))
+    fireEvent.click(second.getByRole('button', { name: '5회 추가' }))
+    announceSave()
+
+    expect(first.getByRole('button', { name: '일시정지' })).toBeTruthy()
+  })
 })
 
 test('In-progress squat draft with reps does not show recommendation on reload', () => {

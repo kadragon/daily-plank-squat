@@ -75,3 +75,15 @@ test('a fatigue refresh that could not be stored is retried, also after the day 
   expect(store.get('2026-01-06')).toEqual(recordAfter([fifth], '2026-01-06', withSquats(10)))
   expect(store.get('2026-01-07')?.squat.actual_reps).toBe(5)
 })
+
+test('an overnight hold keeps the other results another window saved for the day it started', () => {
+  const ledger = openHoldOn('2026-01-06')
+  const store = createStore([recordAfter([], '2026-01-05', withSquats(20))])
+
+  saveOpenDays(ledger, HELD, ['plank'], store.save, store.load)
+
+  const fifth = store.get('2026-01-05') as DailyRecord
+  expect(fifth.plank.actual_sec).toBe(60)
+  expect(fifth.squat.actual_reps).toBe(20)
+  expect(fifth.squat_completed).toBe(true)
+})
