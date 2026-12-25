@@ -17,6 +17,10 @@ const STORAGE_KEY = SETTINGS_STORAGE_KEY
 
 export const ALL_EXERCISES = ['plank', 'squat', 'pushup', 'deadhang', 'dumbbell'] as const satisfies readonly ExerciseId[]
 
+export function isTimedExercise(id: ExerciseId): id is TimedExerciseId {
+  return id === 'plank' || id === 'deadhang'
+}
+
 function defaultSettings(): AppSettings {
   return {
     exercises: {

@@ -23,6 +23,10 @@ interface UseTimedExerciseOptions {
 
 export interface UseTimedExerciseReturn {
   state: PlankState
+  /** Running or counting down. */
+  active: boolean
+  /** Active or paused: turning the exercise off now would hide a timer that still runs or blocks the other one. */
+  unfinished: boolean
   elapsedMs: number
   countdownMs: number
   target: number
@@ -270,8 +274,12 @@ export function useTimedExercise({
     cancelled: logged && !result.success,
   }), [targetSec, judgedResult, logged, result.success])
 
+  const active = state === 'RUNNING' || state === 'COUNTDOWN'
+
   return {
     state,
+    active,
+    unfinished: active || state === 'PAUSED',
     elapsedMs,
     countdownMs,
     target: targetSec,

@@ -91,7 +91,7 @@ centralized in `src/locales/ko.ts`.
 - Target input is removed from this screen; target is edited only in Settings (already
   supported via `onChangeTarget`).
 - `완료` is the bottom primary button, emphasized when `count >= target`.
-- `SquatCounter` wrapper may be folded into `RepsCounter` usage if it becomes redundant.
+- All three use `RepsCounter` directly.
 
 ### Copy
 - All visible strings (titles, buttons, save feedback, summary labels, settings labels, aria

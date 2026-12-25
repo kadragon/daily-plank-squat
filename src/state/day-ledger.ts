@@ -1,5 +1,5 @@
 import { isRepsTargetMet } from '../models/reps-counter'
-import { ALL_EXERCISES, type ExerciseId } from '../storage/settings'
+import { ALL_EXERCISES, isTimedExercise, type ExerciseId } from '../storage/settings'
 import type { DailyRecord } from '../types'
 import { buildDailyRecord, type DaySlots, type RepsResult } from './build-daily-record'
 import { createDayState, timedSlot } from './day-state'
@@ -128,7 +128,7 @@ export function saveOpenDays(
 /** Changes today's target of an exercise whose live values still belong to an earlier day. */
 export function setTodayTarget(ledger: DayLedger, id: ExerciseId, target: number): DayLedger {
   const slots = ledger.slots[ledger.today]
-  const next = id === 'plank' || id === 'deadhang'
+  const next = isTimedExercise(id)
     ? { ...slots, [id]: timedSlot(target, slots[id].actual_sec, slots[id].actual_sec > 0 && !slots[id].cancelled, slots[id].inactive_time_ratio) }
     : { ...slots, [id]: withRepsTarget(slots[id], target) }
   return {
