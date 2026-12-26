@@ -16,6 +16,22 @@ test('PlankTimer shows countdown at halfway', () => {
   expect(html).toContain('00:30')
 })
 
+test('Timers show the final second until the target is reached', () => {
+  for (const exercise of ['plank', 'deadhang'] as const) {
+    const renderTime = (elapsedMs: number) => renderToStaticMarkup(
+      <PlankTimer exercise={exercise} state="RUNNING" targetSec={60} elapsedMs={elapsedMs} />,
+    )
+    expect(renderTime(1)).toContain('01:00')
+    expect(renderTime(59_999)).toContain('00:01')
+    expect(renderTime(60_000)).toContain('00:00')
+  }
+})
+
+test('Cancelled results count only whole elapsed seconds', () => {
+  const html = renderToStaticMarkup(<PlankTimer state="CANCELLED" targetSec={60} elapsedMs={59_999} />)
+  expect(html).toContain('취소됨: 59초')
+})
+
 test('Plank view shows start button in IDLE', () => {
   const html = renderToStaticMarkup(<PlankTimer state="IDLE" />)
 

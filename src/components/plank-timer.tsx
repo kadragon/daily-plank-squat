@@ -32,8 +32,8 @@ function toElapsedSeconds(elapsedMs: number): number {
   return Math.max(0, Math.floor(elapsedMs / 1000))
 }
 
-function formatTime(ms: number): string {
-  const totalSeconds = toElapsedSeconds(ms)
+function formatRemainingTime(remainingMs: number): string {
+  const totalSeconds = Math.ceil(remainingMs / 1000)
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
 
@@ -206,7 +206,7 @@ export default function PlankTimer({
         </svg>
         {state === 'COUNTDOWN'
           ? <div className="countdown-display" aria-live="polite">{Math.ceil(countdownMs / 1000)}</div>
-          : <div className="timer-display" aria-live="polite">{formatTime(remainingMs)}</div>}
+          : <div className="timer-display" aria-live="polite">{formatRemainingTime(remainingMs)}</div>}
       </div>
       {showRecommendation
         ? (
