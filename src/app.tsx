@@ -517,6 +517,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
               label: EXERCISE_LABEL[id],
               currentTarget: getProgress(id).target,
               unit: exerciseUnit(id),
+              activeTarget: isTimedExercise(id) && timed[id].active && !isLate(id),
               unfinished: isTimedExercise(id) && timed[id].unfinished,
             }))}
             onToggleExercise={handleToggleExercise}
