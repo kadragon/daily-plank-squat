@@ -519,6 +519,9 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
               label: EXERCISE_LABEL[id],
               currentTarget: getProgress(id).target,
               unit: exerciseUnit(id),
+              onFinishEdit: isTimedExercise(id) || isLate(id)
+                ? undefined
+                : () => goalAlerts.onProgress(id, reps[id].count, reps[id].target),
               activeTarget: isTimedExercise(id) && timed[id].active && !isLate(id),
               unfinished: isTimedExercise(id) && timed[id].unfinished,
             }))}
@@ -591,7 +594,13 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
               type="button"
               className={`nav-btn app-tabbar__button${activeTab === item.tab ? ' app-tabbar__button--active' : ''}`}
               aria-current={activeTab === item.tab ? 'page' : undefined}
-              onClick={() => setView(item.tab)}
+              onClick={() => {
+                // Some browsers leave the input focused when tapping a tab, so finish the edit before unmount.
+                if (view === 'settings' && item.tab !== view) {
+                  document.querySelector<HTMLInputElement>('input[data-rep-target]:focus')?.blur()
+                }
+                setView(item.tab)
+              }}
             >
               <TabIcon tab={item.tab} />
               <span className="app-tabbar__label">{item.label}</span>

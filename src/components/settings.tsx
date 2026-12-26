@@ -11,6 +11,7 @@ interface ExerciseTarget {
   /** A session is in progress, so the exercise cannot be turned off. */
   unfinished?: boolean
   activeTarget?: boolean
+  onFinishEdit?: () => void
 }
 
 interface SettingsProps {
@@ -33,17 +34,18 @@ interface NumberFieldProps {
   max?: number
   disabled?: boolean
   deferSave?: boolean
+  onFinishEdit?: () => void
   onSave: (value: number) => void
 }
 
 /** Shows the text being edited apart from the saved value, so the field can be cleared and retyped. */
-function NumberField({ id, value, min, max = Infinity, disabled, deferSave = false, onSave }: NumberFieldProps) {
+function NumberField({ id, value, min, max = Infinity, disabled, deferSave = false, onFinishEdit, onSave }: NumberFieldProps) {
   const [edit, setEdit] = useState<{ text: string; valueBefore: number; deferred: boolean } | null>(null)
 
-  function saveValid(text: string) {
+  function validNumber(text: string) {
     const next = Number(text)
     // Digits only: Number() would read 2e3 as 2000 and a blank as 0.
-    if (/^\d+$/.test(text.trim()) && Number.isInteger(next) && next >= min && next <= max) onSave(next)
+    return /^\d+$/.test(text.trim()) && Number.isInteger(next) && next >= min && next <= max ? next : null
   }
 
   function handleInput(text: string) {
@@ -57,12 +59,14 @@ function NumberField({ id, value, min, max = Infinity, disabled, deferSave = fal
       if (value !== valueBefore) onSave(valueBefore)
       return
     }
-    saveValid(text)
+    const next = validNumber(text)
+    if (next !== null) onSave(next)
   }
 
   return (
     <input
       id={id}
+      data-rep-target={onFinishEdit ? true : undefined}
       className="settings__target-input"
       type="text"
       inputMode="numeric"
@@ -71,10 +75,14 @@ function NumberField({ id, value, min, max = Infinity, disabled, deferSave = fal
       disabled={disabled}
       onInput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
       onKeyDown={(event) => {
-        if (edit?.deferred && event.key === 'Enter') event.currentTarget.blur()
+        if (edit && (edit.deferred || onFinishEdit) && event.key === 'Enter') event.currentTarget.blur()
       }}
       onBlur={() => {
-        if (edit?.deferred) saveValid(edit.text)
+        if (!edit) return
+        const next = validNumber(edit.text)
+        if (edit.deferred && next !== null) onSave(next)
+        // Rep targets save on input, but only the final value can trigger the day's alert.
+        if (next === value && value !== edit.valueBefore) onFinishEdit?.()
         setEdit(null)
       }}
     />
@@ -129,6 +137,7 @@ export default function Settings({
                   min={1}
                   disabled={!enabled}
                   deferSave={exercise.activeTarget}
+                  onFinishEdit={exercise.onFinishEdit}
                   onSave={(value) => onChangeTarget(exercise.id, value)}
                 />
                 <span className="settings__target-unit">{exercise.unit}</span>

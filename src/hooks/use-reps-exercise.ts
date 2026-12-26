@@ -73,8 +73,7 @@ export function useRepsExercise({
   const updateTarget = useCallback((value: number) => {
     setTarget(value)
     setSuccess(isRepsTargetMet(count, value))
-    goalAlerts.onProgress(exercise, count, value)
-  }, [exercise, count, goalAlerts])
+  }, [count])
 
   const handleComplete = useCallback(() => {
     // Read the ref, not `count`: a direct-entry draft committed in the same tap is not rendered yet.
