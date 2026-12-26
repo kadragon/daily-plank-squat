@@ -931,6 +931,42 @@ test('Pushup complete click also shows save feedback lifecycle', async () => {
   })
 })
 
+test('A failed count edit overrides completion feedback', async () => {
+  const view = render(<App initialView="squat" />)
+  fireEvent.click(view.getByRole('button', { name: '스쿼트 완료' }))
+  withFailingStorage(() => fireEvent.click(view.getByRole('button', { name: '1회 추가' })))
+
+  expect(readStoredRecords()[0]?.squat.actual_reps).toBe(20)
+  expect(view.getByRole('alert').textContent).toBe(SAVE_FAILED)
+  // The earlier completion would announce success after 120 ms.
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 180)))
+  expect(view.getByRole('alert').textContent).toBe(SAVE_FAILED)
+  fireEvent.click(view.getByRole('button', { name: '1회 추가' }))
+  expect(readStoredRecords()[0]?.squat.actual_reps).toBe(22)
+  expect(view.queryByRole('alert')).toBeNull()
+  expect(view.queryByText('방금 저장됨')).toBeNull()
+})
+
+test('Failed count edits keep their own errors until a retry succeeds', () => {
+  const view = render(<App initialView="squat" />)
+  withFailingStorage(() => {
+    enterDoneReps(view, 'squat', '8')
+    fireEvent.click(getChip(view, '푸시업'))
+    expect(view.queryByRole('alert')).toBeNull()
+    fireEvent.click(view.getByRole('button', { name: '5회 추가' }))
+    expect(view.getByRole('alert').textContent).toBe(SAVE_FAILED)
+    fireEvent.click(getChip(view, '스쿼트'))
+    expect(view.getByRole('alert').textContent).toBe(SAVE_FAILED)
+  })
+
+  fireEvent.click(view.getByRole('button', { name: '1회 추가' }))
+  expect(readStoredRecords()[0]?.squat.actual_reps).toBe(9)
+  expect(readStoredRecords()[0]?.pushup.actual_reps).toBe(5)
+  expect(view.queryByRole('alert')).toBeNull()
+  fireEvent.click(getChip(view, '푸시업'))
+  expect(view.queryByRole('alert')).toBeNull()
+})
+
 test('A failed completion can be retried without changing the count', async () => {
   const view = render(<App initialView="squat" />)
   const completeButton = view.getByRole('button', { name: '스쿼트 완료' })
