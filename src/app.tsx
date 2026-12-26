@@ -29,6 +29,7 @@ import {
   DAY_COPY,
   DETAIL_COPY,
   EXERCISE_LABEL,
+  HISTORY_COPY,
   REPS_COPY,
   TIMER_COPY,
   exerciseUnit,
@@ -470,8 +471,15 @@ export default function App({ initialView = 'today', initialPlankState, initialW
             healthExportHint={summaryHealthHint}
           />
         )
-      case 'history':
-        return <WorkoutHistory records={loadWorkoutHistoryRecords()} />
+      case 'history': {
+        let records: DailyRecord[]
+        try {
+          records = loadWorkoutHistoryRecords()
+        } catch {
+          return <p role="alert">{HISTORY_COPY.readFailed}</p>
+        }
+        return <WorkoutHistory records={records} />
+      }
       case 'settings':
         return (
           <Settings

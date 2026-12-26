@@ -172,6 +172,7 @@ export const DETAIL_COPY = {
 } as const
 
 export const HISTORY_COPY = {
+  readFailed: '운동 기록을 불러오지 못했습니다.',
   title: '날짜별 기록',
   empty: '아직 기록이 없습니다.',
   noActivity: '운동 기록 없음',
