@@ -165,7 +165,7 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
       backup: result.backup,
       preview,
       choices: {},
-      includeSettings: true,
+      includeSettings: preview.settingsChanged,
     })
   }
 

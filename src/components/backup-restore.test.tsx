@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Window } from 'happy-dom'
 import BackupRestore from './backup-restore'
 import { loadAllRecords, saveRecord } from '../storage/daily-record'
+import { loadSettings, saveSettings } from '../storage/settings'
 import type { DailyRecord } from '../types'
 
 const happyWindow = new Window({ url: 'https://localhost/' })
@@ -121,6 +122,35 @@ test('restore previews conflicts and applies the chosen record on confirm', asyn
 
   expect(restored).toBe(1)
   expect(loadAllRecords().map((r) => r.plank.actual_sec)).toEqual([90, 45])
+})
+
+test('restore keeps settings changed after a preview without a settings choice', async () => {
+  const text = exportBackupText()
+  let restored = false
+  const view = render(<BackupRestore onRestored={() => { restored = true }} />)
+  chooseFile(view.getByLabelText('백업 파일'), text)
+  const apply = await waitFor(() => view.getByText('복원 적용'))
+  expect(view.queryByLabelText('설정도 복원')).toBeNull()
+
+  saveSettings({ ...loadSettings(), countdownSec: 8 })
+  fireEvent.click(apply)
+
+  expect(restored).toBe(true)
+  expect(loadSettings().countdownSec).toBe(8)
+})
+
+test.each([true, false])('restore honors the visible settings choice (checked=%p)', async (checked) => {
+  const original = loadSettings()
+  const text = exportBackupText()
+  saveSettings({ ...original, countdownSec: 8 })
+  const view = render(<BackupRestore onRestored={() => {}} />)
+  chooseFile(view.getByLabelText('백업 파일'), text)
+  const checkbox = await waitFor(() => view.getByLabelText('설정도 복원'))
+  expect((checkbox as HTMLInputElement).checked).toBe(true)
+  if (!checked) fireEvent.click(checkbox)
+  fireEvent.click(view.getByText('복원 적용'))
+
+  expect(loadSettings().countdownSec).toBe(checked ? original.countdownSec : 8)
 })
 
 test('cancel leaves storage untouched', async () => {
