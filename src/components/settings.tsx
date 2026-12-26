@@ -42,6 +42,8 @@ interface NumberFieldProps {
 function NumberField({ id, value, min, max = Infinity, disabled, deferSave = false, onFinishEdit, onSave }: NumberFieldProps) {
   const [edit, setEdit] = useState<{ text: string; valueBefore: number; deferred: boolean } | null>(null)
 
+  const finishOnBlur = edit && (edit.deferred || onFinishEdit)
+
   function validNumber(text: string) {
     const next = Number(text)
     // Digits only: Number() would read 2e3 as 2000 and a blank as 0.
@@ -66,7 +68,7 @@ function NumberField({ id, value, min, max = Infinity, disabled, deferSave = fal
   return (
     <input
       id={id}
-      data-rep-target={onFinishEdit ? true : undefined}
+      data-finish-on-tab-change={finishOnBlur ? true : undefined}
       className="settings__target-input"
       type="text"
       inputMode="numeric"
@@ -75,7 +77,7 @@ function NumberField({ id, value, min, max = Infinity, disabled, deferSave = fal
       disabled={disabled}
       onInput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
       onKeyDown={(event) => {
-        if (edit && (edit.deferred || onFinishEdit) && event.key === 'Enter') event.currentTarget.blur()
+        if (finishOnBlur && event.key === 'Enter') event.currentTarget.blur()
       }}
       onBlur={() => {
         if (!edit) return
