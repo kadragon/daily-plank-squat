@@ -1852,7 +1852,7 @@ describe('App left open past midnight', () => {
       expect(alerts).toBe(1)
     })
 
-    test.each(['blur', 'Enter'])('Finishing a lowered reps target alerts once on %s', (finish) => {
+    test.each(['blur', 'Enter', 'tab switch without blur'])('Finishing a lowered reps target alerts once on %s', (finish) => {
       const view = render(<App initialView="pushup" />)
       tap(view.getByRole('button', { name: '5회 추가' }))
       tap(getTab(view, '설정'))
@@ -1863,9 +1863,10 @@ describe('App left open past midnight', () => {
       expect(alerts).toBe(0)
 
       if (finish === 'Enter') fireEvent.keyDown(input, { key: 'Enter' })
-      else fireEvent.blur(input)
+      else if (finish === 'blur') fireEvent.blur(input)
+      else tap(getTab(view, '오늘 운동'))
       expect(alerts).toBe(1)
-      tap(getTab(view, '오늘 운동'))
+      if (finish !== 'tab switch without blur') tap(getTab(view, '오늘 운동'))
       tap(view.getByRole('button', { name: /^푸시업 열기/ }))
       tap(view.getByRole('button', { name: '1회 추가' }))
       expect(alerts).toBe(1)

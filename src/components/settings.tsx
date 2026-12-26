@@ -66,6 +66,7 @@ function NumberField({ id, value, min, max = Infinity, disabled, deferSave = fal
   return (
     <input
       id={id}
+      data-rep-target={onFinishEdit ? true : undefined}
       className="settings__target-input"
       type="text"
       inputMode="numeric"
