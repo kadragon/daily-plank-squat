@@ -10,7 +10,7 @@
 
 ## 로컬에서 실행하기
 
-Bun과 Node.js(Vite 기준 `^20.19.0 || >=22.12.0`)가 필요합니다. 로컬 실행에 필요한 환경 변수나 비밀 키는 없습니다.
+Bun과 Node.js 22.19.0 이상이 필요합니다. 로컬 실행에 필요한 환경 변수나 비밀 키는 없습니다.
 
 ```sh
 bun install --frozen-lockfile
@@ -22,8 +22,10 @@ bun run dev
 ## 테스트와 배포
 
 - `bun test`로 테스트를 실행할 수 있습니다. `bun run precommit`은 테스트와 함께 린트, 타입 검사, 특정 테스트만 실행하도록 남긴 코드와 병합 충돌 표시까지 확인합니다.
-- `bun run build`로 배포 파일을 `dist/`에 만들고 `bun run preview`로 로컬에서 확인하세요.
-- Cloudflare 배포 권한이 있는 계정으로 Wrangler 인증을 마친 뒤 `bun run deploy`를 실행하면 앱을 다시 빌드하고 [wrangler.jsonc](wrangler.jsonc)에 따라 Cloudflare Workers에 정적 파일을 배포합니다.
+- `bun run build`로 배포 파일을 `.cloudflare/output/`에 만들고 `bun run preview`로 확인하세요. `bun run preview:cf`는 앱을 다시 빌드한 뒤 Cloudflare CLI로 미리보기를 시작합니다.
+- `bun run deploy --dry-run`으로 업로드 없이 빌드와 배포 설정을 확인하세요.
+- 배포 권한이 있는 계정으로 `bun run cf login`을 실행한 뒤 `bun run deploy`를 실행하면 앱을 다시 빌드하고 [cloudflare.config.ts](cloudflare.config.ts)에 따라 Cloudflare Workers에 정적 파일을 배포합니다.
+- Workers Builds에서는 빌드 명령을 `bun run build`로, 배포 명령을 `bun run cf deploy --prebuilt`로 설정하세요.
 
 ## 코드 구조
 
