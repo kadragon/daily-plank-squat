@@ -45,6 +45,7 @@ import {
   loadSettings,
   saveSettings,
   type AppSettings,
+  type SettingKey,
   type ExerciseId,
   type RepsExerciseId,
   type TimedExerciseId,
@@ -144,7 +145,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
   const [persistRequest, setPersistRequest] = useState<{ id: number, reason: PersistReason }>({ id: 0, reason: 'general' })
   const { feedback: saveFeedback, showSaving, showSaved, showFailed, clearStored } = useSaveFeedback()
   // Kept apart because settings and targets are stored separately, so storing one does not mean the other is stored.
-  const [settingsUnsaved, setSettingsUnsaved] = useState(false)
+  const [unsavedSettings, setUnsavedSettings] = useState<Set<SettingKey> | null>(null)
   const [targetUnsaved, setTargetUnsaved] = useState(false)
 
   const requestPersist = useCallback((reason: PersistReason = 'general') => {
@@ -240,9 +241,10 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
     }
   }, [todayRecord])
 
-  function applySettings(next: AppSettings) {
+  function applySettings(next: AppSettings, key: SettingKey) {
     setAppSettings(next)
-    setSettingsUnsaved(!saveSettings(next))
+    const changed = new Set(unsavedSettings).add(key)
+    setUnsavedSettings(saveSettings(next, changed) ? null : changed)
   }
 
   function handleToggleExercise(id: ExerciseId, enabled: boolean) {
@@ -250,7 +252,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
       ...appSettings,
       exercises: { ...appSettings.exercises, [id]: { enabled } },
     }
-    applySettings(next)
+    applySettings(next, id)
     setView((current) => resolveView(current, next))
   }
 
@@ -522,9 +524,9 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
             }))}
             onToggleExercise={handleToggleExercise}
             onChangeTarget={handleSettingsTargetChange}
-            onChangeCountdownSec={(value) => applySettings({ ...appSettings, countdownSec: value })}
+            onChangeCountdownSec={(value) => applySettings({ ...appSettings, countdownSec: value }, 'countdownSec')}
             day={today}
-            saveFailed={settingsUnsaved || targetUnsaved}
+            saveFailed={unsavedSettings !== null || targetUnsaved}
             onRestored={() => window.location.reload()}
           />
         )

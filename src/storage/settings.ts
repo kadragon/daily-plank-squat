@@ -12,6 +12,8 @@ export interface AppSettings {
   countdownSec: number
 }
 
+export type SettingKey = ExerciseId | 'countdownSec'
+
 export const SETTINGS_STORAGE_KEY = 'app-settings'
 const STORAGE_KEY = SETTINGS_STORAGE_KEY
 
@@ -76,10 +78,18 @@ export function loadSettings(): AppSettings {
   }
 }
 
-export function saveSettings(settings: AppSettings): boolean {
+export function saveSettings(settings: AppSettings, changed?: ReadonlySet<SettingKey>): boolean {
   try {
     if (!hasLocalStorage()) return false
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    // Another tab may have changed unrelated fields since this tab opened.
+    const next = changed ? loadSettings() : settings
+    if (changed) {
+      for (const key of changed) {
+        if (key === 'countdownSec') next.countdownSec = settings.countdownSec
+        else next.exercises[key] = settings.exercises[key]
+      }
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     return true
   } catch {
     return false
