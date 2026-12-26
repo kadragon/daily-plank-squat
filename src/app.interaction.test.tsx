@@ -1009,6 +1009,40 @@ describe('App open in two tabs', () => {
   const setSquatTarget = (tab: ReturnType<typeof openTab>, value: string) =>
     setNumberInputValue(tab.container.querySelector('#settings-target-squat') as Element, value)
 
+  const storedSettings = () => JSON.parse(happyWindow.localStorage.getItem('app-settings') ?? '{}')
+
+  test('Saving a countdown or toggle preserves settings changed in another tab', () => {
+    const first = openTab('settings')
+    const second = openTab('settings')
+
+    fireEvent.click(first.getByRole('checkbox', { name: '플랭크 활성화' }))
+    setNumberInputValue(second.container.querySelector('#settings-countdown-sec') as Element, '8')
+    expect(storedSettings().exercises.plank.enabled).toBe(false)
+
+    fireEvent.click(first.getByRole('checkbox', { name: '스쿼트 활성화' }))
+    expect(storedSettings()).toMatchObject({
+      countdownSec: 8,
+      exercises: { plank: { enabled: false }, squat: { enabled: false } },
+    })
+  })
+
+  test('A settings retry keeps both the pending change and another tab’s toggle', () => {
+    const first = openTab('settings')
+    const second = openTab('settings')
+
+    withBlockedStorage(() => {
+      setNumberInputValue(first.container.querySelector('#settings-countdown-sec') as Element, '3')
+    })
+    expect(first.getByRole('alert').textContent).toBe(SAVE_FAILED)
+    fireEvent.click(second.getByRole('checkbox', { name: '스쿼트 활성화' }))
+    fireEvent.click(first.getByRole('checkbox', { name: '푸시업 활성화' }))
+    expect(first.queryByRole('alert')).toBeNull()
+    expect(storedSettings()).toMatchObject({
+      countdownSec: 3,
+      exercises: { squat: { enabled: false }, pushup: { enabled: false } },
+    })
+  })
+
   test('Saving one exercise keeps the results another tab stored for the others', () => {
     const first = openTab('squat')
     const second = openTab('pushup')
