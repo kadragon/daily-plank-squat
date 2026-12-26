@@ -1602,7 +1602,11 @@ test.each(['plank', 'deadhang'] as const)('Editing a running %s target does not 
     setNumberInputValue(field, '125')
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(readStoredRecords()[0][id].target_sec).toBe(125)
+    field.focus()
+    setNumberInputValue(field, '130')
+    expect(document.activeElement).toBe(field)
     fireEvent.click(getTab(view, '오늘 운동'))
+    expect(readStoredRecords()[0][id].target_sec).toBe(130)
     fireEvent.click(view.getByRole('button', { name: id === 'plank' ? /^플랭크 열기/ : /^데드행 열기/ }))
     expect(view.getByRole('button', { name: '일시정지' })).toBeTruthy()
   } finally {

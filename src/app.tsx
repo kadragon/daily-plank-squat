@@ -598,7 +598,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
               onClick={() => {
                 // Some browsers leave the input focused when tapping a tab, so finish the edit before unmount.
                 if (view === 'settings' && item.tab !== view) {
-                  document.querySelector<HTMLInputElement>('input[data-rep-target]:focus')?.blur()
+                  document.querySelector<HTMLInputElement>('input[data-finish-on-tab-change]:focus')?.blur()
                 }
                 setView(item.tab)
               }}
