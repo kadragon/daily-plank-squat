@@ -31,6 +31,7 @@ import {
   EXERCISE_LABEL,
   HISTORY_COPY,
   REPS_COPY,
+  SAVE_FEEDBACK,
   TIMER_COPY,
   exerciseUnit,
   formatReps,
@@ -372,6 +373,9 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
       const day = before.owners[completed]
       if (saved.unsaved[day]) showFailed(completed, day)
       else showSaved(completed)
+    } else if (saveFeedback && saved.unsaved[before.owners[saveFeedback.exercise]]?.includes(saveFeedback.exercise)) {
+      // Cancel the pending success message so it cannot reappear after a quick retry.
+      showFailed(saveFeedback.exercise, before.owners[saveFeedback.exercise])
     } else {
       clearStored((day) => saved.unsaved[day] !== undefined)
     }
@@ -456,6 +460,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
   function renderRepsCounter(id: RepsExerciseId) {
     const exercise = reps[id]
     const ownFeedback = saveFeedback?.exercise === id ? saveFeedback : null
+    const unsaved = ledger.unsaved[ledger.owners[id]]?.includes(id)
     return (
       <RepsCounter
         key={id}
@@ -467,8 +472,8 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
         showRecommendation={exercise.completed && !isLate(id)}
         tomorrowTargetReps={tomorrowPlan.exercises[id].target}
         recommendationReasonText={getRecommendationReasonText(tomorrowPlan.exercises[id].reason, id)}
-        saveFeedbackText={ownFeedback?.text}
-        saveFeedbackTone={ownFeedback?.tone}
+        saveFeedbackText={unsaved ? SAVE_FEEDBACK.failed : ownFeedback?.text}
+        saveFeedbackTone={unsaved ? 'error' : ownFeedback?.tone}
         onDoneRepsChange={exercise.handleDoneRepsChange}
         onComplete={exercise.handleComplete}
         onEditing={exercise.handleEditing}
