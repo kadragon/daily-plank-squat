@@ -519,6 +519,9 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
               label: EXERCISE_LABEL[id],
               currentTarget: getProgress(id).target,
               unit: exerciseUnit(id),
+              onFinishEdit: isTimedExercise(id) || isLate(id)
+                ? undefined
+                : () => goalAlerts.onProgress(id, reps[id].count, reps[id].target),
               activeTarget: isTimedExercise(id) && timed[id].active && !isLate(id),
               unfinished: isTimedExercise(id) && timed[id].unfinished,
             }))}

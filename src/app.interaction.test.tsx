@@ -1837,6 +1837,40 @@ describe('App left open past midnight', () => {
       })
     })
 
+    test('Editing a reps target preserves the alert for the actual goal', () => {
+      const view = render(<App initialView="squat" />)
+      tap(view.getByRole('button', { name: '5회 추가' }))
+      tap(getTab(view, '설정'))
+      const input = view.container.querySelector('#settings-target-squat') as HTMLInputElement
+      typeKeys(input, ['Backspace', 'Backspace', '3', '0'])
+      fireEvent.blur(input)
+      expect(alerts).toBe(0)
+
+      tap(getTab(view, '오늘 운동'))
+      tap(view.getByRole('button', { name: /^스쿼트 열기/ }))
+      enterDoneReps(view, 'squat', '30')
+      expect(alerts).toBe(1)
+    })
+
+    test.each(['blur', 'Enter'])('Finishing a lowered reps target alerts once on %s', (finish) => {
+      const view = render(<App initialView="pushup" />)
+      tap(view.getByRole('button', { name: '5회 추가' }))
+      tap(getTab(view, '설정'))
+      const input = view.container.querySelector('#settings-target-pushup') as HTMLInputElement
+      input.focus()
+      setNumberInputValue(input, '5')
+      expect(storedRecord(FIRST_DAY).pushup).toMatchObject({ target_reps: 5, success: true })
+      expect(alerts).toBe(0)
+
+      if (finish === 'Enter') fireEvent.keyDown(input, { key: 'Enter' })
+      else fireEvent.blur(input)
+      expect(alerts).toBe(1)
+      tap(getTab(view, '오늘 운동'))
+      tap(view.getByRole('button', { name: /^푸시업 열기/ }))
+      tap(view.getByRole('button', { name: '1회 추가' }))
+      expect(alerts).toBe(1)
+    })
+
     test('Every exercise alerts once when its own goal is reached', async () => {
       const view = render(<App initialView="squat" />)
       for (const [label, prefix, target] of [['스쿼트', 'squat', 20], ['푸시업', 'pushup', 15], ['덤벨 컬', 'dumbbell', 10]] as const) {
