@@ -429,7 +429,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
     return (
       <>
         <PlankTimer
-          key={id}
+          exercise={id}
           title={TIMER_COPY[`${id}Title`]}
           elapsedMs={exercise.elapsedMs}
           targetSec={exercise.target}

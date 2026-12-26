@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { TIMER_COPY, formatSeconds, formatTomorrowRecommendation } from '../locales/ko'
+import type { TimedExerciseId } from '../storage/settings'
 import type { PlankState } from '../types'
 import LongPressButton from './long-press-button'
 
@@ -9,6 +10,7 @@ const RING_RADIUS = 54
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 interface PlankTimerProps {
+  exercise?: TimedExerciseId
   title?: string
   elapsedMs?: number
   targetSec?: number
@@ -56,6 +58,7 @@ function PauseIcon() {
 }
 
 export default function PlankTimer({
+  exercise = 'plank',
   title = TIMER_COPY.plankTitle,
   elapsedMs = 0,
   targetSec = 0,
@@ -94,6 +97,7 @@ export default function PlankTimer({
   function renderHoldCancel() {
     return (
       <LongPressButton
+        key={exercise}
         label={TIMER_COPY.cancel}
         description={TIMER_COPY.cancelHoldHint}
         holdMs={cancelHoldMs}

@@ -1281,6 +1281,17 @@ test('다음 운동 after a completed plank opens the next not-completed exercis
   expect(view.getByRole('heading', { name: '푸시업 카운터' })).toBeTruthy()
 })
 
+test('Moving directly to another timer with 다음 운동 focuses its start button', () => {
+  seedTodayRecord({ deadhang: { target_sec: 30, actual_sec: 0, success: false } })
+  const view = render(<App initialView="plank" />)
+  const next = view.getByRole('button', { name: '다음 운동' })
+  next.focus()
+  fireEvent.click(next)
+
+  expect(view.getByRole('heading', { name: '데드행 타이머' })).toBeTruthy()
+  expect(document.activeElement === view.getByRole('button', { name: '시작' })).toBe(true)
+})
+
 test('다음 운동 after a cancelled plank returns to 오늘 운동 when every other exercise is done', async () => {
   happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
   seedTodayRecord({ plank: { target_sec: 60, actual_sec: 0, success: false } })
