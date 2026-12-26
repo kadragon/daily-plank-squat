@@ -3,6 +3,7 @@ import {
   applyRestore,
   backupDateKey,
   backupFileName,
+  type BackupExport,
   type BackupFile,
   comparableTimedExercise,
   type ConflictChoice,
@@ -112,7 +113,14 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
   const readIdRef = useRef(0)
 
   function handleExport() {
-    const { backup, skippedDates } = exportBackup()
+    let result: BackupExport
+    try {
+      result = exportBackup()
+    } catch {
+      setMessage(BACKUP_COPY.storageReadFailed)
+      return
+    }
+    const { backup, skippedDates } = result
     downloadFile(backupFileName(backup), serializeBackup(backup))
     setMessage(skippedDates.length > 0
       ? BACKUP_COPY.exportedWithSkipped(backup.records.length, skippedDates)
@@ -145,10 +153,17 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
       return
     }
 
+    let preview: RestorePreview
+    try {
+      preview = previewRestore(result.backup)
+    } catch {
+      setMessage(BACKUP_COPY.storageReadFailed)
+      return
+    }
     setMessage('')
     setPending({
       backup: result.backup,
-      preview: previewRestore(result.backup),
+      preview,
       choices: {},
       includeSettings: true,
     })

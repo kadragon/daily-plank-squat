@@ -505,6 +505,43 @@ function withBlockedStorage(run: () => void) {
   }
 }
 
+test.each(['daily-records', 'app-settings'])('Blocked startup read of %s shows an error before workouts open', (key) => {
+  const { getItem } = localStorage
+  Object.defineProperty(localStorage, 'getItem', {
+    configurable: true,
+    value(name: string) {
+      if (name === key) throw new DOMException('Access denied', 'SecurityError')
+      return getItem.call(localStorage, name)
+    },
+  })
+  try {
+    const view = render(<App />)
+    expect(view.getByRole('alert').textContent).toContain('운동 기록과 설정을 불러오지 못했습니다.')
+    expect(view.queryByRole('navigation')).toBeNull()
+  } finally {
+    Object.defineProperty(localStorage, 'getItem', { configurable: true, value: getItem })
+  }
+})
+
+test('Settings reports a denied localStorage getter and recovers on the next save', () => {
+  const view = render(<App initialView="settings" />)
+  const input = view.container.querySelector('#settings-countdown-sec') as Element
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage') as PropertyDescriptor
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() { throw new DOMException('Access denied', 'SecurityError') },
+  })
+  try {
+    setNumberInputValue(input, '3')
+    expect(view.getByRole('alert').textContent).toBe(SAVE_FAILED)
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', storage)
+  }
+  setNumberInputValue(input, '4')
+  expect(view.queryByRole('alert')).toBeNull()
+  expect(JSON.parse(localStorage.getItem('app-settings') ?? '{}').countdownSec).toBe(4)
+})
+
 test('Opening history while storage is blocked preserves a failed workout for retry', () => {
   const view = render(<App initialView="squat" />)
   withBlockedStorage(() => {

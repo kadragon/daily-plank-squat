@@ -69,6 +69,28 @@ function chooseFile(input: HTMLElement, text: string) {
   fireEvent.change(input)
 }
 
+test.each(['export', 'preview'])('Blocked storage during %s shows an error and leaves the data alone', async (action) => {
+  saveRecord(sampleRecord('2026-09-01', 60))
+  const text = exportBackupText()
+  let downloaded = false
+  const view = render(<BackupRestore onRestored={() => {}} downloadFile={() => { downloaded = true }} />)
+  const { getItem } = localStorage
+  Object.defineProperty(localStorage, 'getItem', {
+    configurable: true,
+    value() { throw new DOMException('Access denied', 'SecurityError') },
+  })
+  try {
+    if (action === 'export') fireEvent.click(view.getByText('백업 내보내기'))
+    else chooseFile(view.getByLabelText('백업 파일'), text)
+    await waitFor(() => expect(view.getByRole('status').textContent).toBe('브라우저 저장소를 읽지 못했습니다.'))
+    expect(downloaded).toBe(false)
+    expect(view.queryByText('복원 적용')).toBeNull()
+  } finally {
+    Object.defineProperty(localStorage, 'getItem', { configurable: true, value: getItem })
+  }
+  expect(loadAllRecords()[0]?.plank.actual_sec).toBe(60)
+})
+
 test('export downloads a JSON file name with the export date', () => {
   saveRecord(sampleRecord('2026-09-01', 60))
   let fileName = ''
