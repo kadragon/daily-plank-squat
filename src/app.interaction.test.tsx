@@ -505,6 +505,22 @@ function withBlockedStorage(run: () => void) {
   }
 }
 
+test('Opening history while storage is blocked preserves a failed workout for retry', () => {
+  const view = render(<App initialView="squat" />)
+  withBlockedStorage(() => {
+    fireEvent.click(view.getByRole('button', { name: '스쿼트 완료' }))
+    fireEvent.click(getTab(view, '기록'))
+    expect(view.getByRole('alert').textContent).toBe('운동 기록을 불러오지 못했습니다.')
+  })
+
+  fireEvent.click(getTab(view, '오늘 운동'))
+  fireEvent.click(view.getByRole('button', { name: /^푸시업 열기/ }))
+  fireEvent.click(view.getByRole('button', { name: '1회 추가' }))
+  expect(readStoredRecords()[0]?.squat_completed).toBe(true)
+  fireEvent.click(getTab(view, '기록'))
+  expect(view.getByText('날짜별 기록')).toBeTruthy()
+})
+
 test.each([
   ['Turning an exercise off', (view: ReturnType<typeof render>) => {
     fireEvent.click(view.getByRole('checkbox', { name: '푸시업 활성화' }))
