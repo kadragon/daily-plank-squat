@@ -1193,6 +1193,7 @@ body {
 }
 
 /* Fixed, so it stays visible next to a field further down; sticky cannot work inside .main-content (overflow: hidden). */
+.timer-save-error,
 .settings__save-error {
   position: fixed;
   inset: 0 0 auto;

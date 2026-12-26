@@ -119,6 +119,7 @@ export const TIMER_COPY = {
   cancel: '취소',
   cancelHoldHint: '길게 눌러 취소',
   next: '다음 운동',
+  saveFailed: '운동 기록을 저장하지 못했습니다. 다음에 저장할 때 다시 시도합니다.',
   progressLabel: '진행률',
   result: (sec: number) => `결과: ${formatSeconds(sec)}`,
   cancelled: (sec: number) => `취소됨: ${formatSeconds(sec)}`,

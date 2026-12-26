@@ -1694,6 +1694,34 @@ describe('App left open past midnight', () => {
     expect(readStoredRecords()).toEqual([])
   })
 
+  test.each([
+    ['plank', '플랭크', '데드행'],
+    ['deadhang', '데드행', '플랭크'],
+  ] as const)('A failed timer save for %s stays visible until the next save succeeds', async (id, label, other) => {
+    const view = render(<App initialView={id} />)
+    tap(view.getByRole('button', { name: '시작' }))
+    const originalSetItem = happyWindow.localStorage.setItem
+    Object.defineProperty(happyWindow.localStorage, 'setItem', { configurable: true, value: () => { throw new Error('storage failed') } })
+    try {
+      skippedMs += 65_000
+      await view.findByText(/^결과:/)
+      expect(readStoredRecords()).toHaveLength(0)
+      expect((await view.findByRole('alert')).textContent).toContain('저장하지 못했습니다')
+      openChip(view, other)
+      expect(view.queryByRole('alert')).toBeNull()
+      openChip(view, label)
+      expect(view.getByRole('alert')).toBeTruthy()
+    } finally {
+      Object.defineProperty(happyWindow.localStorage, 'setItem', { configurable: true, value: originalSetItem })
+    }
+
+    openChip(view, '스쿼트')
+    tap(view.getByRole('button', { name: '1회 추가' }))
+    openChip(view, label)
+    expect(storedRecord(FIRST_DAY)[id].success).toBe(true)
+    expect(view.queryByRole('alert')).toBeNull()
+  })
+
   test('A hold running at midnight is saved to the day it started while squats done after midnight go to the new day', async () => {
     const view = render(<App initialView="plank" />)
     tap(view.getByRole('button', { name: '시작' }))
