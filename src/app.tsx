@@ -299,11 +299,12 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
   }
 
   function applyDayRoll({ ledger: next, restart }: DayRoll) {
+    const previousOwners = ledgerRef.current.owners
     commitLedger(next)
     if (restart.length > 0) setHealthExportHint('')
     const slots = next.slots[next.today]
     for (const id of restart) {
-      goalAlerts.reset(id)
+      if (previousOwners[id] !== next.owners[id]) goalAlerts.reset(id)
       if (isTimedExercise(id)) timed[id].restart(slots[id])
       else reps[id].restart(slots[id])
     }

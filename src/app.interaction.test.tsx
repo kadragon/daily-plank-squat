@@ -58,6 +58,9 @@ function readStoredRecords(): DailyRecord[] {
   return JSON.parse(raw) as DailyRecord[]
 }
 
+/** The browser tells every other tab that the stored records changed. */
+const announceSave = () => fireEvent(window, Object.assign(new Event('storage'), { key: 'daily-records' }))
+
 function setNumberInputValue(input: Element, value: string) {
   const field = input as HTMLInputElement
   field.value = value
@@ -1003,9 +1006,6 @@ describe('App open in two tabs', () => {
     return { container, ...within(container) }
   }
 
-  /** The browser tells every other tab that the stored records changed. */
-  const announceSave = () => fireEvent(window, Object.assign(new Event('storage'), { key: 'daily-records' }))
-
   const setSquatTarget = (tab: ReturnType<typeof openTab>, value: string) =>
     setNumberInputValue(tab.container.querySelector('#settings-target-squat') as Element, value)
 
@@ -1893,6 +1893,21 @@ describe('App left open past midnight', () => {
         await waitFor(() => expect(view.getByRole('button', { name: /다음 운동/ })).toBeTruthy())
         expect(alerts).toBe(1)
       }
+    })
+
+    test('Same-day count sync keeps an already reached goal silent', () => {
+      const view = render(<App initialView="squat" />)
+      tap(view.getByRole('button', { name: '스쿼트 완료' }))
+      expect(alerts).toBe(1)
+
+      const record = storedRecord(FIRST_DAY)
+      record.squat.actual_reps = 21
+      happyWindow.localStorage.setItem('daily-records', JSON.stringify([record]))
+      announceSave()
+      tap(view.getByRole('button', { name: '1회 추가' }))
+
+      expect(storedRecord(FIRST_DAY).squat.actual_reps).toBe(22)
+      expect(alerts).toBe(1)
     })
 
     test('A new day alerts again for a goal already reached the day before', () => {
