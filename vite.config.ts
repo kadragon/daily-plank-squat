@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { cloudflare } from '@cloudflare/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
@@ -7,6 +8,7 @@ const APP_CHROME_COLOR = '#ffffff'
 export default defineConfig({
   plugins: [
     react(),
+    cloudflare(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon-180.png', 'icon-192.png', 'icon-512.png'],
