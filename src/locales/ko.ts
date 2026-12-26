@@ -86,6 +86,7 @@ export function formatTomorrowRecommendation(tomorrowTarget: number, target: num
 }
 
 export const APP_COPY = {
+  startupFailed: '운동 기록과 설정을 불러오지 못했습니다. 브라우저에서 사이트 데이터 저장을 허용한 뒤 새로고침하세요.',
   title: '데일리 트레이닝',
   subtitle: '꾸준히 운동하고, 똑똑하게 회복하세요.',
   navLabel: '주 메뉴',
@@ -195,6 +196,7 @@ export const STATS_COPY = {
 } as const
 
 export const BACKUP_COPY = {
+  storageReadFailed: '브라우저 저장소를 읽지 못했습니다.',
   title: '백업',
   note: '파일은 이 기기에만 저장되며 업로드되지 않습니다.',
   export: '백업 내보내기',

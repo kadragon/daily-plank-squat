@@ -94,10 +94,29 @@ function toRepsResult({ count, target, success, completed }: RepsResult): RepsRe
   return { count, target, success, completed }
 }
 
-export default function App({ initialView = 'today', initialPlankState, initialWakeLockNotice }: AppProps) {
+export default function App(props: AppProps) {
+  const [initial] = useState(() => {
+    try {
+      return { records: loadAllRecords(), settings: loadSettings() }
+    } catch {
+      // Starting with defaults could overwrite existing data once storage becomes accessible.
+      return null
+    }
+  })
+
+  if (!initial) return <main className="main-content"><p role="alert">{APP_COPY.startupFailed}</p></main>
+  return <WorkoutApp {...props} initialRecords={initial.records} initialSettings={initial.settings} />
+}
+
+interface WorkoutAppProps extends AppProps {
+  initialRecords: DailyRecord[]
+  initialSettings: AppSettings
+}
+
+function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockNotice, initialRecords, initialSettings }: WorkoutAppProps) {
   const [goalAlerts] = useState(() => createGoalAlerts(playGoalFeedback))
 
-  const [ledger, setLedger] = useState(() => createDayLedger(loadAllRecords(), getTodayDateKey()))
+  const [ledger, setLedger] = useState(() => createDayLedger(initialRecords, getTodayDateKey()))
   const [initial] = useState(() => ledger.slots[ledger.today])
   // Saves and day changes can follow each other before a render, so both read the ledger from here.
   const ledgerRef = useRef(ledger)
@@ -111,7 +130,7 @@ export default function App({ initialView = 'today', initialPlankState, initialW
     [ledger.records, ledger.today],
   )
   const [lateNotice, setLateNotice] = useState<{ id: ExerciseId, startDay: string } | null>(null)
-  const [appSettings, setAppSettings] = useState<AppSettings>(() => loadSettings())
+  const [appSettings, setAppSettings] = useState(initialSettings)
   const enabledExerciseViews = useMemo(() => getEnabledExerciseViews(appSettings), [appSettings])
   const [view, setView] = useState<AppView>(() => resolveView(initialView, appSettings))
   const activeTab = getActiveTab(view)

@@ -77,8 +77,8 @@ export function loadSettings(): AppSettings {
 }
 
 export function saveSettings(settings: AppSettings): boolean {
-  if (!hasLocalStorage()) return false
   try {
+    if (!hasLocalStorage()) return false
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
     return true
   } catch {
