@@ -41,14 +41,16 @@ export default function RepsCounter({
   day,
 }: RepsCounterProps) {
   const goalReached = targetReps > 0 && count >= targetReps
-  const [draft, setDraft] = useState<string | null>(null)
+  const [entry, setEntry] = useState<{ text?: string } | null>(null)
+  // Follow counts saved in other tabs until the user types into this entry.
+  const draft = entry === null ? null : entry.text ?? String(count)
   // Set when the edit was already closed (submit/Escape) so a blur fired by unmounting the input is ignored.
   const editClosedRef = useRef(false)
   const [draftDay, setDraftDay] = useState(day)
   if (draftDay !== day) {
     editClosedRef.current = true
     setDraftDay(day)
-    setDraft(null)
+    setEntry(null)
   }
 
   // Leaving the screen discards an open entry.
@@ -60,7 +62,7 @@ export default function RepsCounter({
   function adjust(delta: number) {
     if (draft !== null) {
       editClosedRef.current = true
-      setDraft(null)
+      setEntry(null)
       onEditing?.(false)
     }
     onDoneRepsChange?.(String(Math.max(0, adjustBase + delta)))
@@ -73,7 +75,7 @@ export default function RepsCounter({
 
   function openDraft() {
     editClosedRef.current = false
-    setDraft(String(count))
+    setEntry({})
     onEditing?.(true)
   }
 
@@ -81,7 +83,7 @@ export default function RepsCounter({
     if (editClosedRef.current) return
     editClosedRef.current = true
     if (commit && draft !== null && isValidDraft(draft) && Number(draft) !== count) onDoneRepsChange?.(draft)
-    setDraft(null)
+    setEntry(null)
     onEditing?.(false)
   }
 
@@ -122,7 +124,7 @@ export default function RepsCounter({
                 autoFocus
                 value={draft}
                 onInput={(event) => {
-                  setDraft((event.currentTarget as HTMLInputElement).value)
+                  setEntry({ text: event.currentTarget.value })
                   onEditing?.(true)
                 }}
                 onBlur={() => closeDraft(true)}

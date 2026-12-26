@@ -1068,6 +1068,37 @@ describe('App open in two tabs', () => {
     expect(readStoredRecords()[0]?.squat.actual_reps).toBe(6)
   })
 
+  function updateCountDuringEntry(typed?: string) {
+    const first = openTab('squat')
+    const second = openTab('squat')
+    fireEvent.click(first.getByRole('button', { name: /^완료 횟수/ }))
+    const input = first.getByRole('textbox') as HTMLInputElement
+    if (typed !== undefined) setNumberInputValue(input, typed)
+    fireEvent.click(second.getByRole('button', { name: '5회 추가' }))
+    announceSave()
+    return { first, input }
+  }
+
+  test("An untouched direct entry follows another tab's count on blur", () => {
+    const { input } = updateCountDuringEntry()
+    expect(input.value).toBe('5')
+    fireEvent.blur(input)
+    expect(readStoredRecords()[0].squat.actual_reps).toBe(5)
+  })
+
+  test('Adjusting an untouched direct entry uses the updated count', () => {
+    const { first } = updateCountDuringEntry()
+    fireEvent.click(first.getByRole('button', { name: '1회 추가' }))
+    expect(readStoredRecords()[0].squat.actual_reps).toBe(6)
+  })
+
+  test("A typed direct entry survives another tab's count update", () => {
+    const { input } = updateCountDuringEntry('12')
+    expect(input.value).toBe('12')
+    fireEvent.blur(input)
+    expect(readStoredRecords()[0].squat.actual_reps).toBe(12)
+  })
+
   test('Changing a target keeps the result another tab stored for that exercise', () => {
     const first = openTab('squat')
     const second = openTab('settings')
