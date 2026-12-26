@@ -1215,6 +1215,29 @@ test('Squat reaching target shows completed mark on the today card', () => {
   expect(squatCard.className).toContain('exercise-card--completed')
 })
 
+test('Switching paused timers during a cancel hold leaves both paused', async () => {
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+  const view = render(<App initialView="plank" />)
+  for (const label of ['플랭크', '데드행']) {
+    fireEvent.click(getChip(view, label))
+    fireEvent.click(view.getByRole('button', { name: '시작' }))
+    fireEvent.click(view.getByRole('button', { name: '일시정지' }))
+  }
+
+  // A keyboard activation of the focused chip can switch exercises during a touch hold.
+  const plank = getChip(view, '플랭크')
+  plank.focus()
+  fireEvent.pointerDown(view.getByRole('button', { name: '취소' }), { pointerId: 7, button: 0, pointerType: 'touch' })
+  fireEvent.click(plank)
+  expect(view.getByRole('heading', { name: '플랭크 타이머' })).toBeTruthy()
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)))
+
+  expect(readStoredRecords()).toHaveLength(0)
+  expect(view.getByRole('button', { name: '재개' })).toBeTruthy()
+  fireEvent.click(getChip(view, '데드행'))
+  expect(view.getByRole('button', { name: '재개' })).toBeTruthy()
+})
+
 test('Short tap on plank cancel while running keeps the session running', async () => {
   happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
   const view = render(<App initialView="plank" />)
@@ -1256,6 +1279,17 @@ test('다음 운동 after a completed plank opens the next not-completed exercis
   fireEvent.click(await view.findByRole('button', { name: '다음 운동' }))
 
   expect(view.getByRole('heading', { name: '푸시업 카운터' })).toBeTruthy()
+})
+
+test('Moving directly to another timer with 다음 운동 focuses its start button', () => {
+  seedTodayRecord({ deadhang: { target_sec: 30, actual_sec: 0, success: false } })
+  const view = render(<App initialView="plank" />)
+  const next = view.getByRole('button', { name: '다음 운동' })
+  next.focus()
+  fireEvent.click(next)
+
+  expect(view.getByRole('heading', { name: '데드행 타이머' })).toBeTruthy()
+  expect(document.activeElement === view.getByRole('button', { name: '시작' })).toBe(true)
 })
 
 test('다음 운동 after a cancelled plank returns to 오늘 운동 when every other exercise is done', async () => {
