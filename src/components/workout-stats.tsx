@@ -300,7 +300,7 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
           </section>
           {ALL_EXERCISES.map((id) => (
             <ExerciseChart
-              key={id}
+              key={`${range}-${id}`}
               id={id}
               title={EXERCISE_LABEL[id]}
               unit={exerciseUnit(id)}
