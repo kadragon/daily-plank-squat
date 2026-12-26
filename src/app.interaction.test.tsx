@@ -1798,6 +1798,45 @@ describe('App left open past midnight', () => {
       Object.defineProperty(navigator, 'vibrate', { configurable: true, value: originalVibrate })
     })
 
+    describe('when goal audio is unavailable', () => {
+      const originalAudio = Object.getOwnPropertyDescriptor(window, 'AudioContext')
+
+      beforeEach(() => {
+        Object.defineProperty(window, 'AudioContext', {
+          configurable: true,
+          value: class {
+            constructor() {
+              throw new DOMException('Audio context limit reached', 'NotSupportedError')
+            }
+          },
+        })
+      })
+
+      afterEach(() => {
+        if (originalAudio) Object.defineProperty(window, 'AudioContext', originalAudio)
+        else Reflect.deleteProperty(window, 'AudioContext')
+      })
+
+      test('squat completion stores the set', () => {
+        const view = render(<App initialView="squat" />)
+        tap(view.getByRole('button', { name: '스쿼트 완료' }))
+
+        expect(storedRecord(FIRST_DAY)).toMatchObject({
+          squat: { actual_reps: 20, success: true },
+          squat_completed: true,
+        })
+      })
+
+      test('plank finishes and stores the run', async () => {
+        const view = render(<App initialView="plank" />)
+        tap(view.getByRole('button', { name: '시작' }))
+        skippedMs += 60_000
+
+        await waitFor(() => expect(view.getByRole('button', { name: /다음 운동/ })).toBeTruthy())
+        expect(storedRecord(FIRST_DAY).plank.success).toBe(true)
+      })
+    })
+
     test('Every exercise alerts once when its own goal is reached', async () => {
       const view = render(<App initialView="squat" />)
       for (const [label, prefix, target] of [['스쿼트', 'squat', 20], ['푸시업', 'pushup', 15], ['덤벨 컬', 'dumbbell', 10]] as const) {

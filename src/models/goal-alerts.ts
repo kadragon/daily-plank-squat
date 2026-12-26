@@ -42,7 +42,12 @@ export function createGoalAlerts(playGoalSound: PlayGoalSound): GoalAlerts {
     onProgress(goal, actual, target) {
       if (alerted.has(goal) || actual < target) return
       alerted.add(goal)
-      playGoalSound(goal)
+      try {
+        playGoalSound(goal)
+      } catch (err) {
+        // Optional feedback must not interrupt workout completion or saving.
+        console.warn('[goal-alerts] Goal feedback failed:', err)
+      }
     },
     reset: (goal) => { alerted.delete(goal) },
   }
