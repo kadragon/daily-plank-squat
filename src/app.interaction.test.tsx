@@ -1505,6 +1505,47 @@ test.each([
   expect(view.container.querySelector('.plank-timer--running')).toBeTruthy()
 })
 
+test.each(['plank', 'deadhang'] as const)('Editing a running %s target does not finish the timer on the first digit', (id) => {
+  let frame: FrameRequestCallback
+  const raf = spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
+    frame = callback
+    return 1
+  })
+  happyWindow.localStorage.setItem('app-settings', JSON.stringify({ countdownSec: 0 }))
+  const view = render(<App initialView={id} />)
+  fireEvent.click(view.getByRole('button', { name: '시작' }))
+  fireEvent.click(getTab(view, '설정'))
+  const field = view.container.querySelector(`#settings-target-${id}`) as HTMLInputElement
+  const original = field.value
+  const realNow = performance.now.bind(performance)
+  const now = spyOn(performance, 'now').mockImplementation(() => realNow() + 5000)
+  try {
+    setNumberInputValue(field, '1')
+    act(() => frame(performance.now()))
+    setNumberInputValue(field, '120')
+    fireEvent.blur(field)
+    expect(readStoredRecords()[0][id]).toMatchObject({ target_sec: 120, actual_sec: 0 })
+
+    for (const text of ['', '1.5']) {
+      setNumberInputValue(field, original)
+      setNumberInputValue(field, text)
+      fireEvent.blur(field)
+      expect(field.value).toBe('120')
+    }
+
+    field.focus()
+    setNumberInputValue(field, '125')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(readStoredRecords()[0][id].target_sec).toBe(125)
+    fireEvent.click(getTab(view, '오늘 운동'))
+    fireEvent.click(view.getByRole('button', { name: id === 'plank' ? /^플랭크 열기/ : /^데드행 열기/ }))
+    expect(view.getByRole('button', { name: '일시정지' })).toBeTruthy()
+  } finally {
+    raf.mockRestore()
+    now.mockRestore()
+  }
+})
+
 test.each([
   ['플랭크', '스쿼트', 'plank'],
   ['데드행', '스쿼트', 'deadhang'],

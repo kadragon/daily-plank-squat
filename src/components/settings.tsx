@@ -10,6 +10,7 @@ interface ExerciseTarget {
   unit: string
   /** A session is in progress, so the exercise cannot be turned off. */
   unfinished?: boolean
+  activeTarget?: boolean
 }
 
 interface SettingsProps {
@@ -31,24 +32,32 @@ interface NumberFieldProps {
   min: number
   max?: number
   disabled?: boolean
+  deferSave?: boolean
   onSave: (value: number) => void
 }
 
 /** Shows the text being edited apart from the saved value, so the field can be cleared and retyped. */
-function NumberField({ id, value, min, max = Infinity, disabled, onSave }: NumberFieldProps) {
-  const [edit, setEdit] = useState<{ text: string; valueBefore: number } | null>(null)
+function NumberField({ id, value, min, max = Infinity, disabled, deferSave = false, onSave }: NumberFieldProps) {
+  const [edit, setEdit] = useState<{ text: string; valueBefore: number; deferred: boolean } | null>(null)
+
+  function saveValid(text: string) {
+    const next = Number(text)
+    // Digits only: Number() would read 2e3 as 2000 and a blank as 0.
+    if (/^\d+$/.test(text.trim()) && Number.isInteger(next) && next >= min && next <= max) onSave(next)
+  }
 
   function handleInput(text: string) {
     const valueBefore = edit?.valueBefore ?? value
-    setEdit({ text, valueBefore })
+    const deferred = edit?.deferred ?? deferSave
+    setEdit({ text, valueBefore, deferred })
+    // A running timer could finish on the first digit while the user types a longer goal.
+    if (deferred) return
     if (text === '') {
       // Backspacing 20 saves 2 on the way, so an emptied field puts the value from before the edit back.
       if (value !== valueBefore) onSave(valueBefore)
       return
     }
-    const next = Number(text)
-    // Digits only: Number() would read 2e3 as 2000 and a blank as 0.
-    if (/^\d+$/.test(text.trim()) && Number.isInteger(next) && next >= min && next <= max) onSave(next)
+    saveValid(text)
   }
 
   return (
@@ -61,7 +70,13 @@ function NumberField({ id, value, min, max = Infinity, disabled, onSave }: Numbe
       value={edit?.text ?? value}
       disabled={disabled}
       onInput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
-      onBlur={() => setEdit(null)}
+      onKeyDown={(event) => {
+        if (edit?.deferred && event.key === 'Enter') event.currentTarget.blur()
+      }}
+      onBlur={() => {
+        if (edit?.deferred) saveValid(edit.text)
+        setEdit(null)
+      }}
     />
   )
 }
@@ -113,6 +128,7 @@ export default function Settings({
                   value={exercise.currentTarget}
                   min={1}
                   disabled={!enabled}
+                  deferSave={exercise.activeTarget}
                   onSave={(value) => onChangeTarget(exercise.id, value)}
                 />
                 <span className="settings__target-unit">{exercise.unit}</span>
