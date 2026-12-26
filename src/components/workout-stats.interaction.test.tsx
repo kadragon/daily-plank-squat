@@ -116,6 +116,14 @@ test('switching range clears a day selection from the previous range', () => {
 
   fireEvent.click(view.getByText('7일'))
   expect(chart(view, '플랭크 차트').readout?.textContent).toBe('')
+
+  fireEvent.click(view.getByText('30일'))
+  expect(chart(view, '플랭크 차트').readout?.textContent).toBe('')
+
+  fireEvent.keyDown(chart(view, '플랭크 차트').svg, { key: 'End' })
+  expect(chart(view, '플랭크 차트').readout?.textContent).toBe(`${today} · 70초`)
+  fireEvent.click(view.getByText('7일'))
+  expect(chart(view, '플랭크 차트').readout?.textContent).toBe('')
 })
 
 test('a period without workouts keeps the range buttons, so all records can be shown again', () => {
