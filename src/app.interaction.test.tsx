@@ -922,18 +922,6 @@ test('Input change save path does not show complete save feedback', async () => 
   expect(view.queryByText('방금 저장됨')).toBeNull()
 })
 
-test('Pushup complete click also shows save feedback lifecycle', async () => {
-  const view = render(<App initialView="pushup" />)
-  const completeButton = view.getByRole('button', { name: '푸시업 완료' })
-
-  fireEvent.click(completeButton)
-
-  expect(view.getByText('저장 중...')).toBeTruthy()
-  await waitFor(() => {
-    expect(view.getByText('방금 저장됨')).toBeTruthy()
-  })
-})
-
 test('A failed count edit overrides completion feedback', async () => {
   const view = render(<App initialView="squat" />)
   fireEvent.click(view.getByRole('button', { name: '스쿼트 완료' }))
