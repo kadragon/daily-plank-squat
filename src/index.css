@@ -1458,6 +1458,19 @@ body {
     scroll-behavior: auto;
   }
 
+  .main-content,
+  .plank-timer--running .timer-display {
+    animation: none;
+  }
+
+  .btn:active,
+  .nav-btn.app-tabbar__button:active {
+    transform: none;
+  }
+
+  .btn,
+  .nav-btn.app-tabbar__button,
+  .settings__toggle-track::after,
   .timer-ring__fill,
   .long-press-btn--pressing .long-press-btn__fill {
     transition-duration: 1ms;
