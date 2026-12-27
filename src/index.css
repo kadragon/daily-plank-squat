@@ -503,7 +503,7 @@ body {
 .reps-input,
 .settings__target-input {
   padding: 0.7rem 1rem;
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--mute);
   border-radius: var(--radius-field);
   background: var(--canvas);
   color: var(--ink);
@@ -1302,7 +1302,7 @@ body {
   width: 44px;
   height: 26px;
   border-radius: var(--radius-pill);
-  background: var(--hairline);
+  background: var(--mute);
   position: relative;
   transition: background 160ms ease;
 }
