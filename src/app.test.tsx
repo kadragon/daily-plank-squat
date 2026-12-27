@@ -54,6 +54,7 @@ test('Wake lock notice div has wake-lock-notice class', () => {
   )
 
   expect(html).toContain('wake-lock-notice')
+  expect(html).toContain('role="alert">화면을 직접 켜 두세요')
 })
 
 test('App nav shows exactly three tabs in order 오늘 운동, 기록, 설정', () => {

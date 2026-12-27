@@ -473,7 +473,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
         {exercise.logged && !isLate(id) && ledger.unsaved[today]?.includes(id) ? (
           <p className="timer-save-error" role="alert">{TIMER_COPY.saveFailed}</p>
         ) : null}
-        {wakeLockNotice ? <div className="wake-lock-notice">{wakeLockNotice}</div> : null}
+        {wakeLockNotice ? <div className="wake-lock-notice" role="alert">{wakeLockNotice}</div> : null}
       </>
     )
   }
