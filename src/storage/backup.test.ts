@@ -489,3 +489,15 @@ test('a restore cannot overwrite settings changed after the preview', () => {
   expect(() => applyRestore(backup, { conflicts: {}, includeSettings: true })).toThrow()
   expect(snapshotStorage()).toEqual(before)
 })
+
+test('a legacy squat goal paired with actual_reps survives opening and exporting the day', () => {
+  const record = sampleRecord('2026-09-01', 1)
+  const squat = { target_count: 20, actual_reps: 21, success: true }
+  localStorage.setItem('daily-records', JSON.stringify([{ ...record, squat }]))
+
+  const { backup, skippedDates } = exportBackup()
+  expect(skippedDates).toEqual([])
+  const expected = { ...record, squat: { target_reps: 20, actual_reps: 21, success: true } }
+  expect(parseOk(serializeBackup(backup)).records).toEqual([expected])
+  expect(loadAllRecords()).toEqual([expected])
+})

@@ -66,10 +66,11 @@ function asSquatRecord(value: unknown, allowMissingTarget = false): SquatRecord 
     }
   }
 
-  if (allowMissingTarget && typeof value.success === 'boolean') {
+  // A partially migrated record can still supply both numbers under different schemas.
+  if (typeof value.success === 'boolean') {
     const actual = typeof value.actual_reps === 'number' ? value.actual_reps : value.actual_count
     const target = typeof value.target_reps === 'number' ? value.target_reps : value.target_count
-    if (typeof actual === 'number') {
+    if (typeof actual === 'number' && (allowMissingTarget || typeof target === 'number')) {
       return {
         target_reps: typeof target === 'number' ? target : 0,
         actual_reps: actual,
