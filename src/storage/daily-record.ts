@@ -66,10 +66,11 @@ function asSquatRecord(value: unknown, allowMissingTarget = false): SquatRecord 
     }
   }
 
-  if (allowMissingTarget && typeof value.success === 'boolean') {
+  // A partially migrated record can still supply both numbers under different schemas.
+  if (typeof value.success === 'boolean') {
     const actual = typeof value.actual_reps === 'number' ? value.actual_reps : value.actual_count
     const target = typeof value.target_reps === 'number' ? value.target_reps : value.target_count
-    if (typeof actual === 'number') {
+    if (typeof actual === 'number' && (allowMissingTarget || typeof target === 'number')) {
       return {
         target_reps: typeof target === 'number' ? target : 0,
         actual_reps: actual,
@@ -207,9 +208,18 @@ export function readEntriesForUpdate(): unknown[] {
 }
 
 function readAll(allowMissingTarget = false): DailyRecord[] {
-  return readStoredEntries()
-    .map((record) => asDailyRecord(record, allowMissingTarget))
-    .filter((record): record is DailyRecord => record !== null)
+  const records: DailyRecord[] = []
+  const partial: DailyRecord[] = []
+  for (const entry of readStoredEntries()) {
+    const record = asDailyRecord(entry, false)
+    if (record) records.push(record)
+    else if (allowMissingTarget) {
+      const fallback = asDailyRecord(entry, true)
+      if (fallback) partial.push(fallback)
+    }
+  }
+  // History uses a partial entry only if no complete record exists for the date.
+  return records.concat(partial)
 }
 
 export function entryDate(entry: unknown): string | null {
@@ -221,12 +231,15 @@ export function saveRecord(record: DailyRecord): void {
 
   // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
   const entries = readEntriesForUpdate()
-  const existingIndex = entries.findIndex((entry) => entryDate(entry) === record.date)
-  if (existingIndex >= 0) {
-    entries[existingIndex] = record
-  } else {
-    entries.push(record)
+  // Update the same entry the day was opened from. Never silently discard an unreadable workout.
+  const sameDate = (entry: unknown) => entryDate(entry) === record.date
+  let index = entries.findIndex((entry) => sameDate(entry) && asDailyRecord(entry, false) !== null)
+  if (index < 0) {
+    index = entries.findIndex(sameDate)
+    if (index >= 0) keepUnreadableCopy(JSON.stringify([entries[index]]))
   }
+  if (index >= 0) entries[index] = record
+  else entries.push(record)
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
 }
 
@@ -234,9 +247,18 @@ export function loadAllRecords(): DailyRecord[] {
   return readAll().toSorted((a, b) => a.date.localeCompare(b.date))
 }
 
+// Opening a day and exporting a backup both use the first readable copy. Keep raw duplicates for restore.
+export function firstRecordPerDate(records: DailyRecord[]): DailyRecord[] {
+  const days = new Map<string, DailyRecord>()
+  for (const record of records) {
+    if (!days.has(record.date)) days.set(record.date, record)
+  }
+  return [...days.values()]
+}
+
 // The history list can display actuals even when their saved target is unavailable.
 export function loadWorkoutHistoryRecords(): DailyRecord[] {
-  return readAll(true)
+  return firstRecordPerDate(readAll(true))
 }
 
 export function loadTodayRecord(): DailyRecord | null {

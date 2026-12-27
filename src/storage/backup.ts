@@ -277,13 +277,18 @@ function matchesStoredEntry(entry: unknown, incoming: DailyRecord): boolean {
   return existing !== null && canonicalRecord(existing) === canonicalRecord(incoming)
 }
 
+// The file object survives from preview to confirmation. Keep the comparison data out of exported JSON.
+const previewed = new WeakMap<BackupFile, { conflicts: Map<string, string>, settings: string }>()
+
 export function previewRestore(backup: BackupFile): RestorePreview {
   const entries = readStoredEntries()
+  const settings = JSON.stringify(loadSettings())
+  const conflicts = new Map<string, string>()
   const preview: RestorePreview = {
     newDates: [],
     identicalDates: [],
     conflicts: [],
-    settingsChanged: JSON.stringify(loadSettings()) !== JSON.stringify(backup.settings),
+    settingsChanged: settings !== JSON.stringify(backup.settings),
   }
 
   for (const incoming of backup.records) {
@@ -294,10 +299,12 @@ export function previewRestore(backup: BackupFile): RestorePreview {
     } else if (differing < 0) {
       preview.identicalDates.push(incoming.date)
     } else {
+      conflicts.set(incoming.date, JSON.stringify(stored))
       preview.conflicts.push({ date: incoming.date, existing: asDailyRecord(stored[differing], true), incoming })
     }
   }
 
+  previewed.set(backup, { conflicts, settings })
   return preview
 }
 
@@ -305,14 +312,28 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
   const previousRecords = localStorage.getItem(DAILY_RECORDS_STORAGE_KEY)
   const previousSettings = localStorage.getItem(SETTINGS_STORAGE_KEY)
 
+  // Work on the raw entries, so the ones that cannot be read as records are written back too.
+  const stored = readEntriesForUpdate()
+
+  // A choice to replace what was shown does not cover newer data from another tab.
+  const seen = previewed.get(backup)
+  if (seen) {
+    for (const [date, shown] of seen.conflicts) {
+      if (options.conflicts[date] !== 'replace') continue
+      const current = stored.filter((entry) => entryDate(entry) === date)
+      if (JSON.stringify(current) !== shown) throw new Error('Workout changed after restore preview')
+    }
+    if (options.includeSettings && JSON.stringify(loadSettings()) !== seen.settings) {
+      throw new Error('Settings changed after restore preview')
+    }
+  }
+
   localStorage.setItem(PRE_RESTORE_BACKUP_KEY, JSON.stringify({
     saved_at: now.toISOString(),
     [DAILY_RECORDS_STORAGE_KEY]: previousRecords,
     [SETTINGS_STORAGE_KEY]: previousSettings,
   }))
 
-  // Work on the raw entries, so the ones that cannot be read as records are written back too.
-  const stored = readEntriesForUpdate()
   const storedDates = new Set(stored.map(entryDate))
   const written = backup.records.filter(({ date }) => !storedDates.has(date) || options.conflicts[date] === 'replace')
   const writtenDates = new Set<string | null>(written.map((record) => record.date))

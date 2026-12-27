@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'bun:test'
+import { buildDailyStatsSeries, computeWorkoutTotals } from '../models/stats'
 import { buildDailyRecord } from '../state/build-daily-record'
 import { createDayState } from '../state/day-state'
 import { loadAllRecords, loadHistory, loadTodayRecord, loadWorkoutHistoryRecords, saveRecord } from './daily-record'
@@ -394,4 +395,48 @@ test('a malformed stored date cannot make the next workout unreadable on reload'
   expect(loadAllRecords().find((record) => record.date === today)?.squat.actual_reps).toBe(5)
   expect(loadWorkoutHistoryRecords().map((record) => record.date)).toEqual([today])
   expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[0]).toEqual(malformed)
+})
+
+test('saving a date with an incomplete workout preserves its original data before replacement', () => {
+  const date = '2026-02-18'
+  const raw = JSON.stringify([{ ...sampleRecord(date), plank: { actual_sec: 45, success: true } }])
+  localStorage.setItem(STORAGE_KEY, raw)
+  const records = loadAllRecords()
+  const slots = createDayState(records, date).slots
+  slots.squat.count = 5
+  saveRecord(buildDailyRecord({ today: date, records, ...slots }).record)
+
+  expect(localStorage.getItem('daily-records-unreadable')).toBe(raw)
+  expect(loadAllRecords()[0]?.squat.actual_reps).toBe(5)
+})
+
+test('saving updates the readable record the app opened even when an unreadable copy comes first', () => {
+  const record = sampleRecord('2026-02-18')
+  const unreadable = { date: record.date, note: 'keep' }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([unreadable, record]))
+  const updated = { ...record, fatigue: 0.9 }
+
+  saveRecord(updated)
+
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '')).toEqual([unreadable, updated])
+})
+
+test('history totals and charts use the first readable workout for each date', () => {
+  const first = sampleRecord('2026-02-18')
+  const second = { ...first, squat: { ...first.squat, actual_reps: 40 } }
+  const stored = JSON.stringify([first, second])
+  localStorage.setItem(STORAGE_KEY, stored)
+
+  const history = loadWorkoutHistoryRecords()
+  expect(computeWorkoutTotals(history).squat).toBe(20)
+  expect(buildDailyStatsSeries(history, 'all', first.date)[0]?.actuals?.squat).toBe(20)
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(stored)
+})
+
+test('history prefers the workout opened for editing over an earlier copy missing its goal', () => {
+  const record = sampleRecord('2026-02-18')
+  const partial = { ...record, plank: { actual_sec: 45, success: true } }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([partial, record]))
+
+  expect(loadWorkoutHistoryRecords()).toEqual([record])
 })

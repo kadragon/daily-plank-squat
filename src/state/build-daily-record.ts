@@ -1,4 +1,5 @@
 import { BEGINNER_DAYS, computeDayType, computeLatestFatigueSnapshot, computeTomorrowPlan } from '../models/fatigue'
+import { firstRecordPerDate } from '../storage/daily-record'
 import { addDaysToDateKey } from '../utils/date-key'
 import type { BaseTargets, DailyRecord, ExerciseRecord, FatigueParams, TomorrowPlan } from '../types'
 
@@ -17,7 +18,7 @@ const DEFAULT_PARAMS: FatigueParams = {
 }
 
 export function planForDate(records: DailyRecord[], date: string): TomorrowPlan {
-  return computeTomorrowPlan(records, DEFAULT_PARAMS, BASE_TARGETS, date)
+  return computeTomorrowPlan(firstRecordPerDate(records), DEFAULT_PARAMS, BASE_TARGETS, date)
 }
 
 export function summarizeDay(records: DailyRecord[], today: string) {
@@ -52,7 +53,7 @@ function repsRecord({ target, count, success }: RepsResult) {
 
 export function buildDailyRecord(input: BuildDailyRecordInput) {
   // A hold that ran past midnight is saved to its own day after the next day may already have a record.
-  const history = input.records.filter((record) => record.date < input.today)
+  const history = firstRecordPerDate(input.records.filter((record) => record.date < input.today))
   const later = input.records.filter((record) => record.date > input.today)
   const inactiveTimeRatio = Math.max(input.plank.inactive_time_ratio, input.deadhang.inactive_time_ratio)
   const flagSuspicious = inactiveTimeRatio > 0.5

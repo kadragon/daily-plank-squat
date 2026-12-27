@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { buildDailyRecord } from './build-daily-record'
+import { buildDailyRecord, planForDate } from './build-daily-record'
 
 const BASE_INPUT = {
   today: '2026-02-16',
@@ -50,4 +50,13 @@ test('buildDailyRecord stores whether each timed run was cancelled apart from it
   })
   expect(record.plank.cancelled).toBe(false)
   expect(record.deadhang.cancelled).toBe(true)
+})
+
+test('a duplicate date cannot turn three training days into four or add extra fatigue', () => {
+  const { record } = buildDailyRecord(BASE_INPUT)
+  const days = [13, 14, 15].map((day) => ({ ...record, date: `2026-02-${day}` }))
+  const records = [...days, { ...days[2], squat: { target_reps: 40, actual_reps: 40, success: true } }]
+
+  expect(planForDate(records, BASE_INPUT.today)).toEqual(planForDate(days, BASE_INPUT.today))
+  expect(buildDailyRecord({ ...BASE_INPUT, records }).record).toEqual(buildDailyRecord({ ...BASE_INPUT, records: days }).record)
 })

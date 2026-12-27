@@ -746,3 +746,13 @@ test('computeTomorrowPlan ignores future records starting on the target date', (
   const future = dailyRecord(tomorrow, 60, 60, true, 100, 100, true)
   expect(computeTomorrowPlan([...history, future], params, baseTargets, tomorrow)).toEqual(expected)
 })
+
+test('a missed calendar day between failures breaks the three-day streak', () => {
+  const records = ['2026-02-26', '2026-02-28', '2026-03-01'].map((date) =>
+    dailyRecord(date, 60, 20, false, 20, 8, false),
+  )
+
+  const plan = computeTomorrowPlan(records, params, baseTargets, '2026-03-02')
+  expect(plan.exercises.plank).toEqual({ target: 60, reason: 'not_met_hold' })
+  expect(plan.exercises.squat).toEqual({ target: 20, reason: 'not_met_hold' })
+})
