@@ -245,6 +245,7 @@ const invalidCases: Array<[string, () => string]> = [
   ['JSON array', () => '[]'],
   ['missing schema_version', () => JSON.stringify({ ...validEnvelope(), schema_version: undefined })],
   ['future schema_version', () => JSON.stringify({ ...validEnvelope(), schema_version: 999 })],
+  ['object schema_version', () => JSON.stringify({ ...validEnvelope(), schema_version: { toString: '1' } })],
   ['unparseable exported_at', () => JSON.stringify({ ...validEnvelope(), exported_at: 'yesterday' })],
   ['wrong app id', () => JSON.stringify({ ...validEnvelope(), app: 'other-app' })],
   ['records not an array', () => JSON.stringify({ ...validEnvelope(), records: {} })],
