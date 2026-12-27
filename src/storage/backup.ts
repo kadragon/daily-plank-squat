@@ -318,6 +318,7 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
 
   // Work on the raw entries, so the ones that cannot be read as records are written back too.
   const stored = readEntriesForUpdate()
+  const storedDates = new Set(stored.map(entryDate))
 
   // A choice to replace what was shown does not cover newer data from another tab.
   const seen = previewed.get(backup)
@@ -333,7 +334,8 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
       }
     }
     for (const [date, shown] of seen.conflicts) {
-      if (options.conflicts[date] !== 'replace') continue
+      // Keep follows newer local edits, but never imports a backup the user declined.
+      if (options.conflicts[date] !== 'replace' && storedDates.has(date)) continue
       const current = stored.filter((entry) => entryDate(entry) === date)
       if (JSON.stringify(current) !== shown) throw new StaleRestorePreviewError('Workout changed after restore preview')
     }
@@ -348,7 +350,6 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
     [SETTINGS_STORAGE_KEY]: previousSettings,
   }))
 
-  const storedDates = new Set(stored.map(entryDate))
   const written = backup.records.filter(({ date }) => !storedDates.has(date) || options.conflicts[date] === 'replace')
   const writtenDates = new Set<string | null>(written.map((record) => record.date))
   const entries = [...stored.filter((entry) => !writtenDates.has(entryDate(entry))), ...written]

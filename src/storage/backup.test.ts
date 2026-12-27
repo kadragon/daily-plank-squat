@@ -515,3 +515,15 @@ test('a legacy squat goal paired with actual_reps survives opening and exporting
   expect(parseOk(serializeBackup(backup)).records).toEqual([expected])
   expect(loadAllRecords()).toEqual([expected])
 })
+
+test('a kept date that disappears after preview cannot turn into a new restore', () => {
+  const date = '2026-09-01'
+  saveRecord(sampleRecord(date, 1))
+  const backup = { ...createBackup(), records: [sampleRecord(date, 2), sampleRecord('2026-09-02')] }
+  expect(previewRestore(backup).conflicts[0]?.date).toBe(date)
+  localStorage.removeItem('daily-records')
+  const before = snapshotStorage()
+
+  expect(() => applyRestore(backup, { conflicts: {}, includeSettings: false })).toThrow()
+  expect(snapshotStorage()).toEqual(before)
+})
