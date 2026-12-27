@@ -50,7 +50,7 @@ export default function TodayWorkout({
       <h2 tabIndex={-1}>{SUMMARY_COPY.title}</h2>
       <section className="today-workout__progress" aria-label={SUMMARY_COPY.progressAriaLabel}>
         <div className="today-workout__progress-count">{SUMMARY_COPY.progress(completedCount, exercises.length)}</div>
-        <progress max={Math.max(1, exercises.length)} value={completedCount} />
+        <progress max={Math.max(1, exercises.length)} value={completedCount} aria-label={SUMMARY_COPY.progressAriaLabel} />
       </section>
       <section className="today-workout__banners">
         <div className="summary-stat">{SUMMARY_COPY.fatigue(fatigue.toFixed(3))}</div>

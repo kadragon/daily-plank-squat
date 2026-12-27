@@ -2231,3 +2231,10 @@ test('switching tabs takes keyboard users to the new screen heading', () => {
     expect(document.activeElement).toBe(view.getByRole('heading', { name: title }))
   }
 })
+
+test('today progress has its own accessible name and reflects the enabled exercises', () => {
+  const view = render(<App />)
+  const progress = view.getByRole('progressbar', { name: '오늘 진행률' })
+  expect(progress.getAttribute('max')).toBe('5')
+  expect(progress.getAttribute('value')).toBe('0')
+})
