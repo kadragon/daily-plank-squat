@@ -138,6 +138,12 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
   const activeTab = getActiveTab(view)
   const mainRef = useRef<HTMLElement>(null)
   const previousViewRef = useRef(view)
+  const stageRef = useRef<HTMLDivElement>(null)
+
+  // Reset before the timer can focus an action lower in the new workout.
+  useLayoutEffect(() => {
+    if (isWorkoutView(view) && stageRef.current) stageRef.current.scrollTop = 0
+  }, [view])
 
   useEffect(() => {
     const previous = previousViewRef.current
@@ -598,7 +604,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
               </fieldset>
             </div>
           ) : null}
-          <div className={`view-stage${isScrollableView(view) ? ' view-stage--scrollable' : ''}`}>
+          <div ref={stageRef} className={`view-stage${isScrollableView(view) ? ' view-stage--scrollable' : ''}`}>
             {renderView()}
           </div>
           {showLateNotice ? (

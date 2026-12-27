@@ -2238,3 +2238,14 @@ test('today progress has its own accessible name and reflects the enabled exerci
   expect(progress.getAttribute('max')).toBe('5')
   expect(progress.getAttribute('value')).toBe('0')
 })
+
+test('opening and switching workouts starts at the top of the scrollable panel', () => {
+  const view = render(<App />)
+  const stage = () => view.container.querySelector('.view-stage') as HTMLElement
+  stage().scrollTop = 150
+  fireEvent.click(view.getByRole('button', { name: /^데드행 열기/ }))
+  expect(stage().scrollTop).toBe(0)
+  stage().scrollTop = 80
+  fireEvent.click(getChip(view, '플랭크'))
+  expect(stage().scrollTop).toBe(0)
+})
