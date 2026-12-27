@@ -103,7 +103,7 @@ export default function Settings({
 }: SettingsProps) {
   return (
     <div className="settings">
-      <h2>{SETTINGS_COPY.title}</h2>
+      <h2 tabIndex={-1}>{SETTINGS_COPY.title}</h2>
       {saveFailed ? <p className="settings__save-error" role="alert">{SAVE_FEEDBACK.failed}</p> : null}
       <section className="settings__exercises">
         <h3>{SETTINGS_COPY.exercises}</h3>

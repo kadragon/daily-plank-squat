@@ -2210,3 +2210,24 @@ test('settings fields identify the exercise and unit when navigating by textbox'
     expect(view.getByRole('textbox', { name }).id).toBe(`settings-${id}`)
   }
 })
+
+test('opening and leaving a workout keeps focus on the selected exercise', () => {
+  const view = render(<App />)
+  const card = view.getByRole('button', { name: /^푸시업 열기/ })
+  card.focus()
+  fireEvent.click(card)
+  expect(document.activeElement).toBe(getChip(view, '푸시업'))
+
+  const back = view.getByRole('button', { name: '오늘 운동 목록으로 돌아가기' })
+  back.focus()
+  fireEvent.click(back)
+  expect(document.activeElement).toBe(view.getByRole('button', { name: /^푸시업 열기/ }))
+})
+
+test('switching tabs takes keyboard users to the new screen heading', () => {
+  const view = render(<App />)
+  for (const [name, title] of [['기록', '운동 통계'], ['설정', '설정'], ['오늘 운동', '오늘 운동']]) {
+    fireEvent.click(view.getByRole('button', { name }))
+    expect(document.activeElement).toBe(view.getByRole('heading', { name: title }))
+  }
+})

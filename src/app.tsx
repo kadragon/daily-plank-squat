@@ -136,6 +136,23 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
   const enabledExerciseViews = useMemo(() => getEnabledExerciseViews(appSettings), [appSettings])
   const [view, setView] = useState<AppView>(() => resolveView(initialView, appSettings))
   const activeTab = getActiveTab(view)
+  const mainRef = useRef<HTMLElement>(null)
+  const previousViewRef = useRef(view)
+
+  useEffect(() => {
+    const previous = previousViewRef.current
+    previousViewRef.current = view
+    if (previous === view) return
+    const main = mainRef.current
+    if (getActiveTab(previous) !== activeTab) {
+      main?.querySelector<HTMLElement>('h2, [role="alert"]')?.focus()
+    } else if (view === 'today') {
+      main?.querySelector<HTMLButtonElement>(`[data-exercise="${previous}"]`)?.focus()
+    } else if (document.activeElement === document.body) {
+      // A timer may already have focused its next action.
+      main?.querySelector<HTMLButtonElement>('.exercise-chip--active')?.focus()
+    }
+  }, [view, activeTab])
 
   const fatigue = todayRecord?.fatigue ?? ledger.plannedFatigue
   const suspiciousSession = todayRecord?.flag_suspicious ?? false
@@ -508,7 +525,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
         try {
           records = loadWorkoutHistoryRecords()
         } catch {
-          return <p role="alert">{HISTORY_COPY.readFailed}</p>
+          return <p role="alert" tabIndex={-1}>{HISTORY_COPY.readFailed}</p>
         }
         return <WorkoutHistory records={records} />
       }
@@ -548,6 +565,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
           <p className="app-subtitle">{APP_COPY.subtitle}</p>
         </header>
         <main
+          ref={mainRef}
           className={`main-content${isWorkoutView(view) ? ' main-content--workout main-content--swipe' : ''}`}
           onPointerDown={swipe.handlePointerDown}
           onPointerUp={swipe.handlePointerUp}

@@ -255,7 +255,7 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
   if (!hasRecords) {
     return (
       <div className="workout-stats">
-        <h2>{STATS_COPY.title}</h2>
+        <h2 tabIndex={-1}>{STATS_COPY.title}</h2>
         <p className="workout-stats__empty">{STATS_COPY.empty}</p>
       </div>
     )
@@ -263,7 +263,7 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
 
   return (
     <div className="workout-stats">
-      <h2>{STATS_COPY.title}</h2>
+      <h2 tabIndex={-1}>{STATS_COPY.title}</h2>
       <div className="workout-stats__range">
         <button
           type="button"
