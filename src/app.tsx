@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import PlankTimer from './components/plank-timer'
 import RepsCounter from './components/reps-counter'
@@ -394,7 +394,8 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
     if (finished) setLateNotice({ id: finished, startDay: before.owners[finished] })
   })
 
-  useEffect(() => {
+  // A tab can close as soon as the result is visible. Save before the browser paints it.
+  useLayoutEffect(() => {
     if (persistRequest.id !== 0) persist(persistRequest.reason)
   }, [persistRequest])
 

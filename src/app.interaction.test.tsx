@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { Window } from 'happy-dom'
+import { Profiler } from 'react'
 import App from './app'
 import { planForDate } from './state/build-daily-record'
 import type { DailyRecord } from './types'
@@ -1847,12 +1848,23 @@ describe('App left open past midnight', () => {
       })
 
       test('plank finishes and stores the run', async () => {
-        const view = render(<App initialView="plank" />)
+        // Capture the first completed commit before a passive effect can save the run.
+        let recordsAtFinish: DailyRecord[] | undefined
+        const captureFinish = () => {
+          if (document.querySelector('.timer-next')) recordsAtFinish ??= readStoredRecords()
+        }
+        const view = render(
+          <Profiler id="plank" onRender={captureFinish}>
+            <App initialView="plank" />
+          </Profiler>,
+        )
         tap(view.getByRole('button', { name: '시작' }))
         skippedMs += 60_000
 
         await waitFor(() => expect(view.getByRole('button', { name: /다음 운동/ })).toBeTruthy())
-        expect(storedRecord(FIRST_DAY).plank.success).toBe(true)
+        const record = storedRecord(FIRST_DAY)
+        expect(record.plank.success).toBe(true)
+        expect(recordsAtFinish).toEqual([record])
       })
     })
 
