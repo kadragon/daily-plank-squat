@@ -141,6 +141,7 @@ test.each(['settings', 'workout'])('a stale %s choice requires a fresh preview b
   fireEvent.click(view.getByText('복원 적용'))
 
   expect(restored).toBe(0)
+  expect(document.activeElement).toBe(input)
   expect(loadSettings().countdownSec).toBe(changed === 'settings' ? 8 : 3)
   expect(loadAllRecords()[0].plank.actual_sec).toBe(changed === 'workout' ? 75 : 65)
   expect(view.getByRole('status').textContent).toContain('백업 파일을 다시 선택')
@@ -239,7 +240,9 @@ test('cancel leaves storage untouched', async () => {
   chooseFile(view.getByLabelText('백업 파일'), text)
   await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
   fireEvent.click(view.getByLabelText(/백업 기록 사용/))
+  view.getByText('취소').focus()
   fireEvent.click(view.getByText('취소'))
+  expect(document.activeElement).toBe(view.getByLabelText('백업 파일'))
 
   expect(view.queryByRole('region', { name: '복원 미리보기' })).toBeNull()
   expect(localStorage.getItem('daily-records')).toBe(before)
