@@ -1353,6 +1353,7 @@ body {
 }
 
 .settings__target-label {
+  position: relative;
   color: var(--mute);
   font-size: 0.78rem;
   font-weight: 500;
