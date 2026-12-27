@@ -440,3 +440,17 @@ test('history prefers the workout opened for editing over an earlier copy missin
 
   expect(loadWorkoutHistoryRecords()).toEqual([record])
 })
+
+test('a mixed legacy squat with a negative goal cannot corrupt a new workout', () => {
+  const damaged = { ...sampleRecord('2026-02-17'), squat: { target_count: -20, actual_reps: 8, success: false } }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([damaged]))
+  const today = '2026-02-18'
+  const records = loadAllRecords()
+  const slots = createDayState(records, today).slots
+  slots.pushup.count = 5
+  saveRecord(buildDailyRecord({ today, records, ...slots }).record)
+
+  expect(loadAllRecords().find(({ date }) => date === today)?.pushup.actual_reps).toBe(5)
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[0]).toEqual(damaged)
+  expect(loadWorkoutHistoryRecords().find(({ date }) => date === damaged.date)?.squat.actual_reps).toBe(8)
+})

@@ -139,6 +139,11 @@ export function asDailyRecord(value: unknown, allowMissingTarget: boolean): Dail
   const deadhang = asExerciseRecord(value.deadhang) ?? NEUTRAL_DEADHANG
   const dumbbell = asDumbbellRecord(value.dumbbell)
 
+  // Invalid targets can make the logarithmic load non-finite and corrupt later saves.
+  // History can still display the actuals, just as it does for missing goals.
+  const targets = [plank.target_sec, squat.target_reps, pushup.target_reps, deadhang.target_sec, dumbbell?.target_reps ?? 0]
+  if (!allowMissingTarget && targets.some((target) => !Number.isFinite(target) || target < 0)) return null
+
   const rawDayType = value.day_type
   const day_type: DayType | undefined = rawDayType === 'recovery' ? 'recovery'
     : rawDayType === 'training' ? 'training'
