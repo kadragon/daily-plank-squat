@@ -99,3 +99,22 @@ test('a save before the storage event uses the history another tab just restored
   expect(store.get(today)).toEqual(recordAfter([yesterday], today, withSquats(5)))
   expect(saved.records).toEqual(store.load())
 })
+
+test('a successful save still counts the overnight workout waiting for a retry', () => {
+  const yesterday = '2026-01-05'
+  const today = '2026-01-06'
+  const store = createStore([recordAfter([], today, withSquats(5))])
+  store.failing.add(yesterday)
+  const failed = saveOpenDays(openHoldOn(today), HELD, ['plank'], store.save, store.load)
+  const roll = rollToDay(failed, HELD, IDLE, today, store.load)
+  if (!roll) throw new Error('the finished plank did not move to today')
+
+  const saved = saveOpenDays(roll.ledger, withSquats(10), ['squat'], store.save, store.load)
+
+  const plank = recordAfter([], yesterday, HELD)
+  const expected = recordAfter([plank], today, withSquats(10))
+  expect(saved.unsaved[yesterday]).toEqual(['plank'])
+  expect(store.get(yesterday)).toBeUndefined()
+  expect(saved.records).toEqual([plank, expected])
+  expect(store.get(today)).toEqual(expected)
+})

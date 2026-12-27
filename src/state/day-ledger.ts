@@ -153,12 +153,22 @@ export function saveOpenDays(
   const unsaved = { ...pending.unsaved }
   let records = ledger.records
 
-  function write(date: string) {
-    // A storage event may still be queued. Use the same snapshot for the day's results and its history.
+  // Another tab may have updated storage, but it cannot know about this tab's failed saves.
+  const failed = new Map<string, DailyRecord>()
+  function currentRecords() {
     const stored = loadRecords()
+    if (failed.size === 0) return stored
+    return [...stored.filter(({ date }) => !failed.has(date)), ...failed.values()]
+  }
+
+  function write(date: string) {
+    const stored = currentRecords()
     slots[date] = mergedSlots(pending, date, live, stored)
     const built = buildDailyRecord({ today: date, records: stored, ...slots[date] })
-    if (!save(built.record)) return
+    if (!save(built.record)) {
+      failed.set(date, built.record)
+      return
+    }
     records = built.records
     delete unsaved[date]
   }
@@ -166,13 +176,12 @@ export function saveOpenDays(
   const dates = Object.keys(pending.unsaved)
   for (const date of dates.toSorted()) write(date)
 
-  // A result saved for an earlier day changes the fatigue stored with today's record. Nothing was done for that
-  // record here, so both its results and the days before it come from storage: another window may have saved newer ones.
+  // Saving an earlier day can also change the fatigue of an untouched workout today.
   const stale = new Set(ledger.staleFatigue)
   if (records !== ledger.records) stale.add(ledger.today)
   const staleFatigue = [...stale].toSorted().filter((date) => {
     if (dates.includes(date)) return false
-    const stored = loadRecords()
+    const stored = currentRecords()
     if (!stored.some((record) => record.date === date)) return false
     const built = buildDailyRecord({ today: date, records: stored, ...createDayState(stored, date).slots })
     if (!save(built.record)) return true
