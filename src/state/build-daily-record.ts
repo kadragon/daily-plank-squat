@@ -2,7 +2,7 @@ import { BEGINNER_DAYS, computeDayType, computeLatestFatigueSnapshot, computeTom
 import { addDaysToDateKey } from '../utils/date-key'
 import type { BaseTargets, DailyRecord, ExerciseRecord, FatigueParams, TomorrowPlan } from '../types'
 
-const BASE_TARGETS: BaseTargets = {
+export const BASE_TARGETS: BaseTargets = {
   plank: 60,
   squat: 20,
   pushup: 15,

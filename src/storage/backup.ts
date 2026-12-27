@@ -150,7 +150,8 @@ function readSettings(value: unknown): AppSettings {
 function readBackup(value: unknown): BackupFile {
   const obj = readObject(value, 'backup')
   if (obj.app !== BACKUP_APP_ID) fail('not a daily-plank-squat backup file')
-  if (obj.schema_version !== BACKUP_SCHEMA_VERSION) fail(`unsupported schema_version: ${String(obj.schema_version)}`)
+  if (typeof obj.schema_version !== 'number') fail('schema_version must be a number')
+  if (obj.schema_version !== BACKUP_SCHEMA_VERSION) fail(`unsupported schema_version: ${obj.schema_version}`)
   if (typeof obj.exported_at !== 'string' || Number.isNaN(Date.parse(obj.exported_at))) {
     fail('exported_at must be an ISO date-time string')
   }
@@ -217,7 +218,10 @@ export function exportBackup(now = new Date()): BackupExport {
   const entries = readStoredEntries().toSorted((a, b) => (entryDate(a) ?? '').localeCompare(entryDate(b) ?? ''))
   for (const entry of entries) {
     try {
-      records.push(readDailyRecord(asDailyRecord(entry, false), 'record'))
+      const record = readDailyRecord(asDailyRecord(entry, false), 'record')
+      // Import requires unique dates. The sorted list keeps the first readable entry, as opening a day does.
+      if (records.at(-1)?.date === record.date) skippedDates.push(record.date)
+      else records.push(record)
     } catch {
       skippedDates.push(entryDate(entry))
     }

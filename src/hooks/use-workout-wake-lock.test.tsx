@@ -47,7 +47,7 @@ test('A late wake lock is released after the countdown is cancelled', async () =
 
 test('A late wake lock cannot replace the lock acquired on visibility return', async () => {
   const view = renderCountdown()
-  fireEvent(document, new Event('visibilitychange'))
+  fireEvent(document, new window.Event('visibilitychange'))
   const current = await grant(1)
   expect((await grant(0)).released).toBe(true)
   expect(current.released).toBe(false)
@@ -70,7 +70,7 @@ test('A running timer keeps its countdown lock and reacquires it after a browser
   expect(lock.released).toBe(false)
 
   lock.released = true
-  fireEvent(document, new Event('visibilitychange'))
+  fireEvent(document, new window.Event('visibilitychange'))
   const replacement = await grant(1)
   view.rerender('PAUSED')
   expect(replacement.released).toBe(true)
