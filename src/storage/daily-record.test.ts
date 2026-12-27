@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from 'bun:test'
+import { buildDailyStatsSeries, computeWorkoutTotals } from '../models/stats'
 import { buildDailyRecord } from '../state/build-daily-record'
 import { createDayState } from '../state/day-state'
 import { loadAllRecords, loadHistory, loadTodayRecord, loadWorkoutHistoryRecords, saveRecord } from './daily-record'
@@ -418,4 +419,16 @@ test('saving updates the readable record the app opened even when an unreadable 
   saveRecord(updated)
 
   expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '')).toEqual([unreadable, updated])
+})
+
+test('history totals and charts use the first readable workout for each date', () => {
+  const first = sampleRecord('2026-02-18')
+  const second = { ...first, squat: { ...first.squat, actual_reps: 40 } }
+  const stored = JSON.stringify([first, second])
+  localStorage.setItem(STORAGE_KEY, stored)
+
+  const history = loadWorkoutHistoryRecords()
+  expect(computeWorkoutTotals(history).squat).toBe(20)
+  expect(buildDailyStatsSeries(history, 'all', first.date)[0]?.actuals?.squat).toBe(20)
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(stored)
 })

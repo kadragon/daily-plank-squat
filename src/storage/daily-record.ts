@@ -237,9 +237,18 @@ export function loadAllRecords(): DailyRecord[] {
   return readAll().toSorted((a, b) => a.date.localeCompare(b.date))
 }
 
+// Opening a day and exporting a backup both use the first readable copy. Keep raw duplicates for restore.
+export function firstRecordPerDate(records: DailyRecord[]): DailyRecord[] {
+  const days = new Map<string, DailyRecord>()
+  for (const record of records) {
+    if (!days.has(record.date)) days.set(record.date, record)
+  }
+  return [...days.values()]
+}
+
 // The history list can display actuals even when their saved target is unavailable.
 export function loadWorkoutHistoryRecords(): DailyRecord[] {
-  return readAll(true)
+  return firstRecordPerDate(readAll(true))
 }
 
 export function loadTodayRecord(): DailyRecord | null {
