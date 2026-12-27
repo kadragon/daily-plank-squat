@@ -203,3 +203,14 @@ test('−1 is enabled when the typed value is above zero even if the count is ze
   expect(changes).toEqual(['4'])
   expect(view.container.querySelector('#squat-done-reps')).toBeNull()
 })
+
+test('the live count updates without moving focus from the adjustment button', () => {
+  const { view } = renderCounter(7)
+  const add = view.getByRole('button', { name: '1회 추가' })
+  add.focus()
+  const live = view.container.querySelector('[aria-live="polite"]')
+  expect(live?.textContent).toBe('7회')
+  view.rerender(<RepsCounter count={8} targetReps={20} />)
+  expect(live?.textContent).toBe('8회')
+  expect(document.activeElement).toBe(add)
+})

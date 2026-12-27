@@ -91,6 +91,9 @@ export default function RepsCounter({
     <div className={`reps-counter${goalReached ? ' reps-counter--goal-reached' : ''}`}>
       <h2>{title}</h2>
       <div className="reps-display">
+        <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+          {formatReps(count)}
+        </span>
         {draft === null
           ? (
             <button
