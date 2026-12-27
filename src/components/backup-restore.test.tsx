@@ -154,6 +154,26 @@ test.each(['settings', 'workout'])('a stale %s choice requires a fresh preview b
   expect(loadSettings().countdownSec).toBe(5)
 })
 
+test.each(['new', 'identical'])('a newly conflicting %s date stops the whole restore', async (kind) => {
+  const date = '2026-09-01'
+  saveRecord(sampleRecord(date, 90))
+  saveRecord(sampleRecord('2026-09-02', 60))
+  const text = exportBackupText()
+  localStorage.clear()
+  if (kind === 'identical') saveRecord(sampleRecord(date, 90))
+
+  let restored = false
+  const view = render(<BackupRestore onRestored={() => { restored = true }} />)
+  chooseFile(view.getByLabelText('백업 파일'), text)
+  const apply = await view.findByText('복원 적용')
+  saveRecord(sampleRecord(date, 75))
+  fireEvent.click(apply)
+
+  expect(restored).toBe(false)
+  expect(loadAllRecords()).toEqual([sampleRecord(date, 75)])
+  expect(view.getByRole('status').textContent).toContain('백업 파일을 다시 선택')
+})
+
 test('restore keeps settings changed after a preview without a settings choice', async () => {
   const text = exportBackupText()
   let restored = false
