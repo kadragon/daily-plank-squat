@@ -132,7 +132,7 @@ function readDailyRecord(value: unknown, path: string): DailyRecord {
     flag_suspicious: readBoolean(obj.flag_suspicious, `${path}.flag_suspicious`),
     squat_completed: readBoolean(obj.squat_completed, `${path}.squat_completed`),
     pushup_completed: readBoolean(obj.pushup_completed, `${path}.pushup_completed`),
-    dumbbell_completed: readBoolean(obj.dumbbell_completed, `${path}.dumbbell_completed`),
+    dumbbell_completed: readBoolean(obj.dumbbell_completed, `${path}.dumbbell_completed`) && dumbbell !== null,
     day_type,
   }
 }

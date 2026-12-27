@@ -181,7 +181,7 @@ export function asDailyRecord(value: unknown, allowMissingTarget: boolean): Dail
     flag_suspicious: typeof value.flag_suspicious === 'boolean' ? value.flag_suspicious : false,
     squat_completed: typeof value.squat_completed === 'boolean' ? value.squat_completed : false,
     pushup_completed: typeof value.pushup_completed === 'boolean' ? value.pushup_completed : false,
-    dumbbell_completed: typeof value.dumbbell_completed === 'boolean' ? value.dumbbell_completed : false,
+    dumbbell_completed: dumbbell !== null && value.dumbbell_completed === true,
     day_type,
   }
 }

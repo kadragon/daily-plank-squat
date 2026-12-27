@@ -11,8 +11,9 @@ export function isRepsTargetMet(actualReps: number, targetReps: number): boolean
 }
 
 // Older clients saved a missing curl exercise with a zero goal when another exercise changed.
-export function normalizeDumbbellGoal(record: DumbbellRecord): DumbbellRecord {
+export function normalizeDumbbellGoal(record: DumbbellRecord): DumbbellRecord | null {
   if (record.target_reps !== 0) return record
+  if (record.actual_reps === 0) return null
   return {
     ...record,
     target_reps: BASE_TARGETS.dumbbell,

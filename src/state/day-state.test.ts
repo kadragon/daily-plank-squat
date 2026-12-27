@@ -110,3 +110,11 @@ test('a zero dumbbell goal written by an older client cannot carry into today or
   expect(createDayState(records, today).slots.dumbbell).toEqual(start)
   expect(createDayState(records, addDaysToDateKey(today, 1)).slots.dumbbell).toEqual(start)
 })
+
+test('three empty legacy curl slots add neither fatigue nor a failure streak', () => {
+  seedToday({ dumbbell: { target_reps: 0, actual_reps: 0, success: false } })
+  const [record] = loadAllRecords()
+  const days = ['2026-09-01', '2026-09-02', '2026-09-03'].map((date) => ({ ...record, date }))
+  const missing = days.map((day) => ({ ...day, dumbbell: null }))
+  expect(createDayState(days, '2026-09-04')).toEqual(createDayState(missing, '2026-09-04'))
+})
