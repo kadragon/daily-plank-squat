@@ -1,16 +1,8 @@
-import { INITIAL_DUMBBELL_TARGET } from '../models/reps-counter'
+import { BASE_TARGETS } from '../models/exercise-result'
 import { BEGINNER_DAYS, computeDayType, computeLatestFatigueSnapshot, computeTomorrowPlan } from '../models/fatigue'
 import { firstRecordPerDate } from '../storage/daily-record'
 import { addDaysToDateKey } from '../utils/date-key'
-import type { BaseTargets, DailyRecord, ExerciseRecord, FatigueParams, TomorrowPlan } from '../types'
-
-export const BASE_TARGETS: BaseTargets = {
-  plank: 60,
-  squat: 20,
-  pushup: 15,
-  deadhang: 30,
-  dumbbell: INITIAL_DUMBBELL_TARGET,
-}
+import type { DailyRecord, ExerciseRecord, FatigueParams, TomorrowPlan } from '../types'
 
 const DEFAULT_PARAMS: FatigueParams = {
   age: 30,

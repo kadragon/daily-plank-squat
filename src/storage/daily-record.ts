@@ -1,4 +1,5 @@
-import { normalizeDumbbellGoal } from '../models/reps-counter'
+import { BASE_TARGETS } from '../models/exercise-result'
+import { isRepsTargetMet, normalizeDumbbellGoal } from '../models/reps-counter'
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, PushupRecord, SquatRecord } from '../types'
 import { getTodayDateKey, isValidDateKey } from '../utils/date-key'
 
@@ -140,10 +141,22 @@ export function asDailyRecord(value: unknown, allowMissingTarget: boolean): Dail
   const deadhang = asExerciseRecord(value.deadhang) ?? NEUTRAL_DEADHANG
   const dumbbell = asDumbbellRecord(value.dumbbell)
 
-  // Invalid targets can make the logarithmic load non-finite and corrupt later saves.
-  // History can still display the actuals, just as it does for missing goals.
-  const targets = [plank.target_sec, squat.target_reps, pushup.target_reps, deadhang.target_sec, dumbbell?.target_reps ?? 0]
-  if (!allowMissingTarget && targets.some((target) => !Number.isFinite(target) || target < 0)) return null
+  // A negative goal can make logarithmic load non-finite. Repair only that goal
+  // so saving another exercise still carries forward all of today's actuals.
+  const invalidGoal = (goal: number) => !Number.isFinite(goal) || goal < 0
+  for (const id of ['plank', 'deadhang'] as const) {
+    const run = id === 'plank' ? plank : deadhang
+    if (!invalidGoal(run.target_sec)) continue
+    run.target_sec = BASE_TARGETS[id]
+    run.success = (run.cancelled === undefined ? run.success : !run.cancelled) && run.actual_sec >= run.target_sec
+  }
+  const reps = { squat, pushup, dumbbell }
+  for (const id of ['squat', 'pushup', 'dumbbell'] as const) {
+    const set = reps[id]
+    if (!set || !invalidGoal(set.target_reps)) continue
+    set.target_reps = BASE_TARGETS[id]
+    set.success = isRepsTargetMet(set.actual_reps, set.target_reps)
+  }
 
   const rawDayType = value.day_type
   const day_type: DayType | undefined = rawDayType === 'recovery' ? 'recovery'

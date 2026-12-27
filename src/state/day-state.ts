@@ -1,6 +1,6 @@
-import { exerciseResult, perExercise } from '../models/exercise-result'
+import { BASE_TARGETS, exerciseResult, perExercise } from '../models/exercise-result'
 import type { RepsExerciseId, TimedExerciseId } from '../storage/settings'
-import { BASE_TARGETS, planForDate, type DaySlots } from './build-daily-record'
+import { planForDate, type DaySlots } from './build-daily-record'
 import type { DailyRecord, ExerciseRecord } from '../types'
 
 export interface DayState {
