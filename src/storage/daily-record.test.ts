@@ -1,5 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
-import { loadAllRecords, loadHistory, loadTodayRecord, saveRecord } from './daily-record'
+import { buildDailyRecord } from '../state/build-daily-record'
+import { createDayState } from '../state/day-state'
+import { loadAllRecords, loadHistory, loadTodayRecord, loadWorkoutHistoryRecords, saveRecord } from './daily-record'
 import type { DailyRecord } from '../types'
 import { getTodayDateKey } from '../utils/date-key'
 
@@ -378,4 +380,18 @@ test('saveRecord fails and leaves an unreadable value in place when it cannot be
 
   expect(() => saveRecord(sampleRecord('2026-02-18'))).toThrow()
   expect(localStorage.getItem(STORAGE_KEY)).toBe('{bad-json')
+})
+
+test('a malformed stored date cannot make the next workout unreadable on reload', () => {
+  const malformed = sampleRecord('2026-02')
+  const today = '2026-02-18'
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([malformed]))
+  const records = loadAllRecords()
+  const slots = createDayState(records, today).slots
+  slots.squat.count = 5
+  saveRecord(buildDailyRecord({ today, records, ...slots }).record)
+
+  expect(loadAllRecords().find((record) => record.date === today)?.squat.actual_reps).toBe(5)
+  expect(loadWorkoutHistoryRecords().map((record) => record.date)).toEqual([today])
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[0]).toEqual(malformed)
 })

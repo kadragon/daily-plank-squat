@@ -1,5 +1,5 @@
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, PushupRecord, SquatRecord } from '../types'
-import { getTodayDateKey } from '../utils/date-key'
+import { getTodayDateKey, isValidDateKey } from '../utils/date-key'
 
 export const DAILY_RECORDS_STORAGE_KEY = 'daily-records'
 const STORAGE_KEY = DAILY_RECORDS_STORAGE_KEY
@@ -126,6 +126,7 @@ export function asDailyRecord(value: unknown, allowMissingTarget: boolean): Dail
 
   if (
     typeof value.date !== 'string'
+    || !isValidDateKey(value.date)
     || typeof value.fatigue !== 'number'
     || typeof value.F_P !== 'number'
     || typeof value.F_S !== 'number'
