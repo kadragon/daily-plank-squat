@@ -214,6 +214,7 @@ export const BACKUP_COPY = {
   previewAriaLabel: '복원 미리보기',
   previewSummary: (date: string, newCount: number, identicalCount: number, conflictCount: number) =>
     `${date} 백업: 새 기록 ${newCount}일, 동일 ${identicalCount}일, 충돌 ${conflictCount}일.`,
+  replaceAll: (count: number) => `백업 기록을 선택하면 이 날짜의 기록 ${count}개가 모두 백업 기록 하나로 바뀝니다.`,
   currentChoice: (detail: string) => `현재 기록 유지 — ${detail}`,
   backupChoice: (detail: string) => `백업 기록 사용 — ${detail}`,
   unreadableRecord: '읽을 수 없는 기록',

@@ -27,6 +27,7 @@ export interface RestoreConflict {
   date: string
   // A missing target reads as 0; null when the stored entry cannot be shown at all.
   existing: DailyRecord | null
+  stored: (DailyRecord | null)[]
   incoming: DailyRecord
 }
 
@@ -301,7 +302,9 @@ export function previewRestore(backup: BackupFile): RestorePreview {
       preview.identicalDates.push(incoming.date)
     } else {
       conflicts.set(incoming.date, JSON.stringify(stored))
-      preview.conflicts.push({ date: incoming.date, existing: asDailyRecord(stored[differing], true), incoming })
+      // Replacing a date removes every copy, including readable ones behind a damaged entry.
+      const copies = stored.map((entry) => asDailyRecord(entry, true))
+      preview.conflicts.push({ date: incoming.date, existing: copies[differing], stored: copies, incoming })
     }
   }
 

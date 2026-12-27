@@ -226,6 +226,7 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
             return (
               <fieldset className="settings__backup-conflict" key={conflict.date}>
                 <legend>{conflict.date}</legend>
+                {conflict.stored.length > 1 ? <p>{BACKUP_COPY.replaceAll(conflict.stored.length)}</p> : null}
                 <label>
                   <input
                     type="radio"
@@ -233,7 +234,7 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
                     checked={choice === 'keep'}
                     onChange={() => setChoice(conflict.date, 'keep')}
                   />
-                  {BACKUP_COPY.currentChoice(describeConflict(conflict.existing, conflict.incoming))}
+                  {BACKUP_COPY.currentChoice(conflict.stored.map((copy) => describeConflict(copy, conflict.incoming)).join(' / '))}
                 </label>
                 <label>
                   <input
