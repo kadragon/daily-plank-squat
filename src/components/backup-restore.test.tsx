@@ -124,6 +124,36 @@ test('restore previews conflicts and applies the chosen record on confirm', asyn
   expect(loadAllRecords().map((r) => r.plank.actual_sec)).toEqual([90, 45])
 })
 
+test.each(['settings', 'workout'])('a stale %s choice requires a fresh preview before retrying', async (changed) => {
+  const date = '2026-09-01'
+  saveRecord(sampleRecord(date, 90))
+  const text = exportBackupText()
+  saveRecord(sampleRecord(date, 65))
+  saveSettings({ ...loadSettings(), countdownSec: 3 })
+
+  let restored = 0
+  const view = render(<BackupRestore onRestored={() => { restored++ }} />)
+  const input = view.getByLabelText('백업 파일')
+  chooseFile(input, text)
+  fireEvent.click(await view.findByLabelText(/백업 기록 사용/))
+  if (changed === 'settings') saveSettings({ ...loadSettings(), countdownSec: 8 })
+  else saveRecord(sampleRecord(date, 75))
+  fireEvent.click(view.getByText('복원 적용'))
+
+  expect(restored).toBe(0)
+  expect(loadSettings().countdownSec).toBe(changed === 'settings' ? 8 : 3)
+  expect(loadAllRecords()[0].plank.actual_sec).toBe(changed === 'workout' ? 75 : 65)
+  expect(view.getByRole('status').textContent).toContain('백업 파일을 다시 선택')
+  expect(view.queryByText('복원 적용')).toBeNull()
+
+  chooseFile(input, text)
+  fireEvent.click(await view.findByLabelText(/백업 기록 사용/))
+  fireEvent.click(view.getByText('복원 적용'))
+  expect(restored).toBe(1)
+  expect(loadAllRecords()[0].plank.actual_sec).toBe(90)
+  expect(loadSettings().countdownSec).toBe(5)
+})
+
 test('restore keeps settings changed after a preview without a settings choice', async () => {
   const text = exportBackupText()
   let restored = false

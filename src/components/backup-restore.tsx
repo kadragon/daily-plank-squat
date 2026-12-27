@@ -12,6 +12,7 @@ import {
   previewRestore,
   type RestorePreview,
   serializeBackup,
+  StaleRestorePreviewError,
 } from '../storage/backup'
 import { BACKUP_COPY, DAY_TYPE_LABEL, EXERCISE_LABEL, HISTORY_COPY, formatExerciseValue } from '../locales/ko'
 import { exerciseResult } from '../models/exercise-result'
@@ -174,6 +175,11 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
     try {
       applyRestore(pending.backup, { conflicts: pending.choices, includeSettings: pending.includeSettings })
     } catch (err) {
+      if (err instanceof StaleRestorePreviewError) {
+        setPending(null)
+        setMessage(BACKUP_COPY.stalePreview)
+        return
+      }
       console.warn('[BackupRestore] restore failed:', err)
       setMessage(BACKUP_COPY.restoreFailed)
       return

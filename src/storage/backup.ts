@@ -46,6 +46,7 @@ export interface RestoreOptions {
 }
 
 class BackupValidationError extends Error {}
+export class StaleRestorePreviewError extends Error {}
 
 function fail(message: string): never {
   throw new BackupValidationError(message)
@@ -321,10 +322,10 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
     for (const [date, shown] of seen.conflicts) {
       if (options.conflicts[date] !== 'replace') continue
       const current = stored.filter((entry) => entryDate(entry) === date)
-      if (JSON.stringify(current) !== shown) throw new Error('Workout changed after restore preview')
+      if (JSON.stringify(current) !== shown) throw new StaleRestorePreviewError('Workout changed after restore preview')
     }
     if (options.includeSettings && JSON.stringify(loadSettings()) !== seen.settings) {
-      throw new Error('Settings changed after restore preview')
+      throw new StaleRestorePreviewError('Settings changed after restore preview')
     }
   }
 
