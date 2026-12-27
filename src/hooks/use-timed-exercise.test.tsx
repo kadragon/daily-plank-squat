@@ -54,7 +54,7 @@ afterEach(() => {
 
 function setDocumentHidden(hidden: boolean) {
   Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
-  fireEvent(document, new Event('visibilitychange'))
+  fireEvent(document, new window.Event('visibilitychange'))
 }
 
 function renderTimed(
