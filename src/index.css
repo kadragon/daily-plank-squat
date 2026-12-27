@@ -53,6 +53,11 @@
   --font-display: 'Bebas Neue', 'Inter', sans-serif;
 }
 
+/* Leave room for the sticky tab bar when focus scrolls into view. */
+html {
+  scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
+
 html, body {
   width: 100%;
   min-height: 100%;
@@ -1235,21 +1240,16 @@ body {
   border-color: var(--hairline);
 }
 
-/* Toggle: sr-only checkbox */
+/* Match the focus target to the visible track inside the scrolling settings panel. */
 .settings__toggle-label input[type="checkbox"] {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+  width: 44px;
+  height: 26px;
+  opacity: 0;
 }
 
 .settings__toggle-label {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -1289,7 +1289,8 @@ body {
 }
 
 .settings__toggle-label input:focus-visible + .settings__toggle-track {
-  box-shadow: 0 0 0 2px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .settings__toggle-label:has(input:disabled) {
