@@ -268,6 +268,7 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
         <button
           type="button"
           className={`workout-stats__range-btn${range === 'all' ? ' workout-stats__range-btn--active' : ''}`}
+          aria-pressed={range === 'all'}
           onClick={() => setRange('all')}
         >
           {STATS_COPY.rangeAll}
@@ -275,6 +276,7 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
         <button
           type="button"
           className={`workout-stats__range-btn${range === '7d' ? ' workout-stats__range-btn--active' : ''}`}
+          aria-pressed={range === '7d'}
           onClick={() => setRange('7d')}
         >
           {STATS_COPY.range7d}
@@ -282,6 +284,7 @@ export default function WorkoutStats({ records = [] }: WorkoutStatsProps) {
         <button
           type="button"
           className={`workout-stats__range-btn${range === '30d' ? ' workout-stats__range-btn--active' : ''}`}
+          aria-pressed={range === '30d'}
           onClick={() => setRange('30d')}
         >
           {STATS_COPY.range30d}
