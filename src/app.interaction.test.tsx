@@ -2196,3 +2196,82 @@ describe('App left open past midnight', () => {
     expect(view.getByText('자정 전에 시작한 운동이라 1월 5일 기록에 저장했습니다.')).toBeTruthy()
   })
 })
+
+test('settings fields identify the exercise and unit when navigating by textbox', () => {
+  const view = render(<App initialView="settings" />)
+  for (const [name, id] of [
+    ['플랭크 목표 (초)', 'target-plank'],
+    ['스쿼트 목표 (회)', 'target-squat'],
+    ['푸시업 목표 (회)', 'target-pushup'],
+    ['데드행 목표 (초)', 'target-deadhang'],
+    ['덤벨 컬 목표 (회)', 'target-dumbbell'],
+    ['카운트다운 (초)', 'countdown-sec'],
+  ]) {
+    expect(view.getByRole('textbox', { name }).id).toBe(`settings-${id}`)
+  }
+})
+
+test('opening and leaving a workout keeps focus on the selected exercise', () => {
+  const view = render(<App />)
+  const card = view.getByRole('button', { name: /^푸시업 열기/ })
+  card.focus()
+  fireEvent.click(card)
+  expect(document.activeElement).toBe(getChip(view, '푸시업'))
+
+  const back = view.getByRole('button', { name: '오늘 운동 목록으로 돌아가기' })
+  back.focus()
+  fireEvent.click(back)
+  expect(document.activeElement).toBe(view.getByRole('button', { name: /^푸시업 열기/ }))
+})
+
+test('switching tabs takes keyboard users to the new screen heading', () => {
+  const view = render(<App />)
+  for (const [name, title] of [['기록', '운동 통계'], ['설정', '설정'], ['오늘 운동', '오늘 운동']]) {
+    fireEvent.click(view.getByRole('button', { name }))
+    expect(document.activeElement).toBe(view.getByRole('heading', { name: title }))
+  }
+})
+
+test('today progress has its own accessible name and reflects the enabled exercises', () => {
+  const view = render(<App />)
+  const progress = view.getByRole('progressbar', { name: '오늘 진행률' })
+  expect(progress.getAttribute('max')).toBe('5')
+  expect(progress.getAttribute('value')).toBe('0')
+})
+
+test('opening and switching workouts starts at the top of the scrollable panel', () => {
+  const view = render(<App />)
+  const stage = () => view.container.querySelector('.view-stage') as HTMLElement
+  stage().scrollTop = 150
+  fireEvent.click(view.getByRole('button', { name: /^데드행 열기/ }))
+  expect(stage().scrollTop).toBe(0)
+  stage().scrollTop = 80
+  fireEvent.click(getChip(view, '플랭크'))
+  expect(stage().scrollTop).toBe(0)
+})
+
+test('pinch zoom reserves sideways drags for panning until the viewport returns to normal', () => {
+  const viewport = Object.assign(new happyWindow.EventTarget(), { scale: 1 })
+  const original = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  try {
+    const view = render(<App initialView="squat" />)
+    const main = view.getByRole('main')
+    function zoom(scale: number) {
+      viewport.scale = scale
+      act(() => { viewport.dispatchEvent(new happyWindow.Event('resize')) })
+    }
+    zoom(2)
+    expect(main.classList.contains('main-content--swipe')).toBe(false)
+    swipe(main, 260, 120)
+    expect(view.getByText('스쿼트 카운터')).toBeTruthy()
+
+    zoom(1)
+    expect(main.classList.contains('main-content--swipe')).toBe(true)
+    swipe(main, 260, 120)
+    expect(view.getByText('푸시업 카운터')).toBeTruthy()
+  } finally {
+    if (original) Object.defineProperty(window, 'visualViewport', original)
+    else Reflect.deleteProperty(window, 'visualViewport')
+  }
+})

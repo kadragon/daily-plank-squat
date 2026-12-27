@@ -116,6 +116,12 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
   const [pending, setPending] = useState<PendingRestore | null>(null)
   const [message, setMessage] = useState('')
   const readIdRef = useRef(0)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  function dismissPreview() {
+    setPending(null)
+    fileRef.current?.focus()
+  }
 
   function handleExport() {
     let result: BackupExport
@@ -180,7 +186,7 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
       applyRestore(pending.backup, { conflicts: pending.choices, includeSettings: pending.includeSettings })
     } catch (err) {
       if (err instanceof StaleRestorePreviewError) {
-        setPending(null)
+        dismissPreview()
         setMessage(BACKUP_COPY.stalePreview)
         return
       }
@@ -207,9 +213,9 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
         <label className="btn btn--danger settings__backup-file">
           {BACKUP_COPY.restoreFromFile}
           <input
+            ref={fileRef}
             type="file"
             accept="application/json,.json"
-            aria-label={BACKUP_COPY.fileAriaLabel}
             onChange={(e) => { void handleFileChange(e.currentTarget) }}
           />
         </label>
@@ -269,7 +275,7 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
             <button type="button" className="btn" onClick={handleConfirm}>
               {BACKUP_COPY.apply}
             </button>
-            <button type="button" className="btn btn--danger" onClick={() => setPending(null)}>
+            <button type="button" className="btn btn--danger" onClick={dismissPreview}>
               {BACKUP_COPY.cancel}
             </button>
           </div>

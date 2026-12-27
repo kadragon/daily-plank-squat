@@ -46,6 +46,7 @@ export default function RepsCounter({
   const draft = entry === null ? null : entry.text ?? String(count)
   // Set when the edit was already closed (submit/Escape) so a blur fired by unmounting the input is ignored.
   const editClosedRef = useRef(false)
+  const restoreFocusRef = useRef(false)
   const [draftDay, setDraftDay] = useState(day)
   if (draftDay !== day) {
     editClosedRef.current = true
@@ -91,11 +92,20 @@ export default function RepsCounter({
     <div className={`reps-counter${goalReached ? ' reps-counter--goal-reached' : ''}`}>
       <h2>{title}</h2>
       <div className="reps-display">
+        <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+          {formatReps(count)}
+        </span>
         {draft === null
           ? (
             <button
               type="button"
               className="reps-display__count"
+              ref={(button) => {
+                if (button && restoreFocusRef.current) {
+                  restoreFocusRef.current = false
+                  button.focus()
+                }
+              }}
               aria-label={REPS_COPY.countAriaLabel(count, targetReps)}
               onClick={openDraft}
             >
@@ -108,6 +118,7 @@ export default function RepsCounter({
               className="reps-display__form"
               onSubmit={(event) => {
                 event.preventDefault()
+                restoreFocusRef.current = true
                 closeDraft(true)
               }}
             >
@@ -129,7 +140,10 @@ export default function RepsCounter({
                 }}
                 onBlur={() => closeDraft(true)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Escape') closeDraft(false)
+                  if (event.key === 'Escape') {
+                    restoreFocusRef.current = true
+                    closeDraft(false)
+                  }
                 }}
               />
               <span className="reps-display__target">/ {targetReps}</span>

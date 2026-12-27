@@ -82,7 +82,7 @@ test.each(['export', 'preview'])('Blocked storage during %s shows an error and l
   })
   try {
     if (action === 'export') fireEvent.click(view.getByText('백업 내보내기'))
-    else chooseFile(view.getByLabelText('백업 파일'), text)
+    else chooseFile(view.getByLabelText('파일에서 복원'), text)
     await waitFor(() => expect(view.getByRole('status').textContent).toBe('브라우저 저장소를 읽지 못했습니다.'))
     expect(downloaded).toBe(false)
     expect(view.queryByText('복원 적용')).toBeNull()
@@ -111,7 +111,7 @@ test('restore previews conflicts and applies the chosen record on confirm', asyn
 
   let restored = 0
   const view = render(<BackupRestore onRestored={() => { restored += 1 }} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
 
   const preview = await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
   expect(preview.textContent).toContain('새 기록 0일, 동일 1일, 충돌 1일')
@@ -133,7 +133,7 @@ test.each(['settings', 'workout'])('a stale %s choice requires a fresh preview b
 
   let restored = 0
   const view = render(<BackupRestore onRestored={() => { restored++ }} />)
-  const input = view.getByLabelText('백업 파일')
+  const input = view.getByLabelText('파일에서 복원')
   chooseFile(input, text)
   fireEvent.click(await view.findByLabelText(/백업 기록 사용/))
   if (changed === 'settings') saveSettings({ ...loadSettings(), countdownSec: 8 })
@@ -141,6 +141,7 @@ test.each(['settings', 'workout'])('a stale %s choice requires a fresh preview b
   fireEvent.click(view.getByText('복원 적용'))
 
   expect(restored).toBe(0)
+  expect(document.activeElement).toBe(input)
   expect(loadSettings().countdownSec).toBe(changed === 'settings' ? 8 : 3)
   expect(loadAllRecords()[0].plank.actual_sec).toBe(changed === 'workout' ? 75 : 65)
   expect(view.getByRole('status').textContent).toContain('백업 파일을 다시 선택')
@@ -164,7 +165,7 @@ test.each(['new', 'identical'])('a newly conflicting %s date stops the whole res
 
   let restored = false
   const view = render(<BackupRestore onRestored={() => { restored = true }} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   const apply = await view.findByText('복원 적용')
   saveRecord(sampleRecord(date, 75))
   fireEvent.click(apply)
@@ -178,7 +179,7 @@ test('restore keeps settings changed after a preview without a settings choice',
   const text = exportBackupText()
   let restored = false
   const view = render(<BackupRestore onRestored={() => { restored = true }} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   const apply = await waitFor(() => view.getByText('복원 적용'))
   expect(view.queryByLabelText('설정도 복원')).toBeNull()
 
@@ -194,7 +195,7 @@ test.each([true, false])('restore honors the visible settings choice (checked=%p
   const text = exportBackupText()
   saveSettings({ ...original, countdownSec: 8 })
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   const checkbox = await waitFor(() => view.getByLabelText('설정도 복원'))
   expect((checkbox as HTMLInputElement).checked).toBe(true)
   if (!checked) fireEvent.click(checkbox)
@@ -209,7 +210,7 @@ test('a failed restore write reports the error and can be retried', async () => 
   localStorage.clear()
   let restored = false
   const view = render(<BackupRestore onRestored={() => { restored = true }} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   const apply = await view.findByText('복원 적용')
   const { setItem } = localStorage
   try {
@@ -236,10 +237,12 @@ test('cancel leaves storage untouched', async () => {
   const before = localStorage.getItem('daily-records')
 
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
   fireEvent.click(view.getByLabelText(/백업 기록 사용/))
+  view.getByText('취소').focus()
   fireEvent.click(view.getByText('취소'))
+  expect(document.activeElement).toBe(view.getByLabelText('파일에서 복원'))
 
   expect(view.queryByRole('region', { name: '복원 미리보기' })).toBeNull()
   expect(localStorage.getItem('daily-records')).toBe(before)
@@ -251,7 +254,7 @@ test('invalid file shows an error and changes nothing', async () => {
   const before = localStorage.getItem('daily-records')
 
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), '{"app":"daily-plank-squat","schema_version":1,"records":"oops"}')
+  chooseFile(view.getByLabelText('파일에서 복원'), '{"app":"daily-plank-squat","schema_version":1,"records":"oops"}')
 
   await waitFor(() => expect(view.getByRole('status').textContent).toContain('잘못된 백업 파일입니다'))
   expect(view.queryByRole('region', { name: '복원 미리보기' })).toBeNull()
@@ -273,7 +276,7 @@ test('stale read is ignored and the preview is withdrawn while reading', async (
   let resolveFirst: (text: string) => void = () => {}
   let resolveSecond: (text: string) => void = () => {}
   const view = render(<BackupRestore onRestored={() => {}} />)
-  const input = view.getByLabelText('백업 파일')
+  const input = view.getByLabelText('파일에서 복원')
 
   chooseFile(input, firstText)
   const firstPreview = await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
@@ -296,7 +299,7 @@ test('stale read is ignored and the preview is withdrawn while reading', async (
 
 test('unreadable file shows an error', async () => {
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFakeFile(view.getByLabelText('백업 파일'), () => Promise.reject(new Error('NotReadableError')))
+  chooseFakeFile(view.getByLabelText('파일에서 복원'), () => Promise.reject(new Error('NotReadableError')))
 
   await waitFor(() => expect(view.getByRole('status').textContent).toContain('파일을 읽지 못했습니다 — 변경된 내용이 없습니다.'))
   expect(view.queryByRole('region', { name: '복원 미리보기' })).toBeNull()
@@ -308,7 +311,7 @@ test('conflict labels show the fields that differ', async () => {
   saveRecord(sampleRecord('2026-09-01', 60))
 
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
 
   expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toBe('현재 기록 유지 — 데드행 30초 · 스쿼트 완료: 아니오')
@@ -321,7 +324,7 @@ test('conflict labels fall back to the main summary when only derived fields dif
   saveRecord(sampleRecord('2026-09-01', 60))
 
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
 
   expect(view.getByLabelText(/백업 기록 사용/).parentElement?.textContent).toBe('백업 기록 사용 — 플랭크 60초 · 스쿼트 20회 · 푸시업 15회')
@@ -333,7 +336,7 @@ test('conflict labels show non-summary fields such as success flags', async () =
   saveRecord(sampleRecord('2026-09-01', 60))
 
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
 
   expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toBe('현재 기록 유지 — 플랭크 성공: 예')
@@ -354,7 +357,7 @@ test('a stored entry with a missing target or no readable exercises is named on 
   fireEvent.click(view.getByText('백업 내보내기'))
   expect(view.getByRole('status').textContent).toBe('기록 0개를 내보냈습니다. 잘못된 기록은 건너뛰었습니다: 날짜 미확인, 2026-09-01, 2026-09-02.')
 
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
   const labels = (name: RegExp) => view.getAllByLabelText(name).map((input) => input.parentElement?.textContent)
   expect(labels(/현재 기록 유지/)).toEqual([
@@ -380,7 +383,7 @@ for (const [exercise, label] of [['plank', '플랭크'], ['deadhang', '데드행
       saveRecord({ ...sampleRecord('2026-09-01', 60), [exercise]: { ...run, ...stored } })
 
       const view = render(<BackupRestore onRestored={() => {}} />)
-      chooseFile(view.getByLabelText('백업 파일'), text)
+      chooseFile(view.getByLabelText('파일에서 복원'), text)
       await waitFor(() => view.getByRole('region', { name: '복원 미리보기' }))
 
       expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toBe(`현재 기록 유지 — ${label} ${storedText}`)
@@ -396,7 +399,7 @@ test('restore shows the editable workout even when a damaged copy precedes it', 
   localStorage.setItem('daily-records', JSON.stringify([{ date }, sampleRecord(date, 75)]))
 
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   const keep = await view.findByLabelText(/현재 기록 유지/)
   expect(keep.parentElement?.textContent).toContain('플랭크 75초')
   expect(view.getByRole('region', { name: '복원 미리보기' }).textContent).toContain('2개')
@@ -412,7 +415,7 @@ test('both restore choices name a differing hang behind a damaged duplicate', as
   localStorage.setItem('daily-records', JSON.stringify([{ date }, record]))
 
   const view = render(<BackupRestore onRestored={() => {}} />)
-  chooseFile(view.getByLabelText('백업 파일'), text)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
   const backup = await view.findByLabelText(/백업 기록 사용/)
   expect(backup.parentElement?.textContent).toContain('데드행 40초')
   expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toContain('데드행 20초')

@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { isSwipeIgnoredTarget, type AppView } from '../models/navigation'
 import { detectSwipeDirection, getAdjacentView } from '../models/swipe-navigation'
 
@@ -9,6 +9,7 @@ export interface UseSwipeNavigationOptions {
 }
 
 export interface UseSwipeNavigationReturn {
+  zoomed: boolean
   handlePointerDown: (event: ReactPointerEvent<HTMLElement>) => void
   handlePointerUp: (event: ReactPointerEvent<HTMLElement>) => void
   handlePointerCancel: () => void
@@ -16,7 +17,15 @@ export interface UseSwipeNavigationReturn {
   handleLostPointerCapture: () => void
 }
 
+function subscribeToZoom(onChange: () => void) {
+  const viewport = window.visualViewport
+  viewport?.addEventListener('resize', onChange)
+  return () => viewport?.removeEventListener('resize', onChange)
+}
+
 export function useSwipeNavigation({ activeNavViews, view, setView }: UseSwipeNavigationOptions): UseSwipeNavigationReturn {
+  // Leave one-finger panning to the browser while the user is magnifying the screen.
+  const zoomed = useSyncExternalStore(subscribeToZoom, () => (window.visualViewport?.scale ?? 1) > 1, () => false)
   const swipeStartRef = useRef<{ x: number, y: number, pointerId: number, ignore: boolean } | null>(null)
 
   function handlePointerDown(event: ReactPointerEvent<HTMLElement>) {
@@ -24,7 +33,7 @@ export function useSwipeNavigation({ activeNavViews, view, setView }: UseSwipeNa
       x: event.clientX,
       y: event.clientY,
       pointerId: event.pointerId,
-      ignore: isSwipeIgnoredTarget(event.target),
+      ignore: zoomed || isSwipeIgnoredTarget(event.target),
     }
   }
 
@@ -37,7 +46,7 @@ export function useSwipeNavigation({ activeNavViews, view, setView }: UseSwipeNa
     }
 
     swipeStartRef.current = null
-    if (swipeStart.ignore) return
+    if (zoomed || swipeStart.ignore) return
 
     const direction = detectSwipeDirection({
       startX: swipeStart.x,
@@ -66,6 +75,7 @@ export function useSwipeNavigation({ activeNavViews, view, setView }: UseSwipeNa
   }
 
   return {
+    zoomed,
     handlePointerDown,
     handlePointerUp,
     handlePointerCancel,

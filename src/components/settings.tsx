@@ -103,7 +103,7 @@ export default function Settings({
 }: SettingsProps) {
   return (
     <div className="settings">
-      <h2>{SETTINGS_COPY.title}</h2>
+      <h2 tabIndex={-1}>{SETTINGS_COPY.title}</h2>
       {saveFailed ? <p className="settings__save-error" role="alert">{SAVE_FEEDBACK.failed}</p> : null}
       <section className="settings__exercises">
         <h3>{SETTINGS_COPY.exercises}</h3>
@@ -130,7 +130,9 @@ export default function Settings({
               ) : null}
               <div className="settings__target-row">
                 <label className="settings__target-label" htmlFor={`settings-target-${exercise.id}`}>
+                  <span className="visually-hidden">{exercise.label} </span>
                   {SETTINGS_COPY.target}
+                  <span className="visually-hidden"> ({exercise.unit})</span>
                 </label>
                 <NumberField
                   key={day}
@@ -153,6 +155,7 @@ export default function Settings({
         <div className="settings__target-row">
           <label className="settings__target-label" htmlFor="settings-countdown-sec">
             {SETTINGS_COPY.countdown}
+            <span className="visually-hidden"> ({SECONDS_UNIT})</span>
           </label>
           <NumberField
             id="settings-countdown-sec"

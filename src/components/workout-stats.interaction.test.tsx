@@ -132,10 +132,12 @@ test('a period without workouts keeps the range buttons, so all records can be s
 
   for (const label of ['7일', '30일']) {
     fireEvent.click(view.getByText(label))
+    expect(view.getByRole('button', { pressed: true }).textContent).toBe(label)
     expect(view.getByText('이 기간에는 기록이 없습니다.')).toBeTruthy()
     expect(view.queryByLabelText('플랭크 차트')).toBeNull()
 
     fireEvent.click(view.getByText('전체'))
+    expect(view.getByRole('button', { pressed: true }).textContent).toBe('전체')
     expect(view.getByLabelText('플랭크 차트')).toBeTruthy()
   }
 })

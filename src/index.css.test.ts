@@ -38,15 +38,18 @@ test('bottom tabbar applies compact spacing rules on narrow screens', async () =
   expect(css).toMatch(/@media\s*\(max-width:\s*360px\)\s*\{[\s\S]*?\.nav-btn\.app-tabbar__button\s*\{[\s\S]*?min-width:\s*40px;/)
 })
 
-test('main scroll policy disables page vertical scroll and enables horizontal swipe priority', async () => {
+test('workouts can scroll vertically and zoom while horizontal gestures reach the swipe handler', async () => {
   const css = await readIndexCss()
   const mainContentBlock = css.match(/\.main-content\s*\{([\s\S]*?)\}/)?.[1] ?? ''
-  const swipeBlock = css.match(/\.main-content--swipe\s*\{([\s\S]*?)\}/)?.[1] ?? ''
+  const swipeBlock = css.match(/\.main-content--swipe \.view-stage\s*\{([\s\S]*?)\}/)?.[1] ?? ''
   const scrollableStageBlock = css.match(/\.view-stage--scrollable\s*\{([\s\S]*?)\}/)?.[1] ?? ''
   const htmlBodyBlock = css.match(/html,\s*body\s*\{([\s\S]*?)\}/)?.[1] ?? ''
 
   expect(mainContentBlock).toContain('overflow: hidden;')
-  expect(swipeBlock).toContain('touch-action: pan-x;')
+  expect(swipeBlock).toContain('touch-action: pan-y pinch-zoom;')
+  const workout = css.match(/\.main-content--workout \.view-stage\s*\{([\s\S]*?)\}/)?.[1] ?? ''
+  expect(workout).toContain('overflow-y: auto;')
+  expect(workout).toContain('justify-content: safe center;')
   expect(scrollableStageBlock).toContain('overflow-y: auto;')
   expect(htmlBodyBlock).toContain('overscroll-behavior-y: none;')
 })
