@@ -461,3 +461,31 @@ test('export reports duplicate stored dates and keeps the first readable workout
   expect(skippedDates).toEqual([second.date])
   expect(localStorage.getItem('daily-records')).toBe(stored)
 })
+
+test('a replacement cannot erase a workout saved after the restore preview', () => {
+  const date = '2026-09-01'
+  saveRecord(sampleRecord(date, 1))
+  const backup = { ...createBackup(), records: [sampleRecord(date, 2)] }
+  expect(previewRestore(backup).conflicts[0]?.date).toBe(date)
+  saveRecord(sampleRecord(date, 3))
+  const before = snapshotStorage()
+  const options = { conflicts: { [date]: 'replace' as const }, includeSettings: false }
+
+  expect(() => applyRestore(backup, options)).toThrow()
+  expect(snapshotStorage()).toEqual(before)
+
+  previewRestore(backup)
+  saveRecord(sampleRecord('2026-09-02', 4))
+  applyRestore(backup, options)
+  expect(loadAllRecords()).toEqual([...backup.records, sampleRecord('2026-09-02', 4)])
+})
+
+test('a restore cannot overwrite settings changed after the preview', () => {
+  const backup = { ...createBackup(), settings: sampleSettings() }
+  expect(previewRestore(backup).settingsChanged).toBe(true)
+  saveSettings({ ...loadSettings(), countdownSec: 7 })
+  const before = snapshotStorage()
+
+  expect(() => applyRestore(backup, { conflicts: {}, includeSettings: true })).toThrow()
+  expect(snapshotStorage()).toEqual(before)
+})
