@@ -158,3 +158,27 @@ test('remaining time stays outside the progressbar so it is announced', () => {
   expect(progressbar.querySelector('.timer-display')).toBeNull()
   expect(view.container.querySelector('.timer-display')?.textContent).toBe('00:30')
 })
+
+test('keyboard focus follows the active timer control through countdown, pause and resume', () => {
+  const view = render(<PlankTimer state="IDLE" />)
+  view.getByRole('button', { name: '시작' }).focus()
+
+  for (const [state, name] of [
+    ['COUNTDOWN', '취소'],
+    ['RUNNING', '일시정지'],
+    ['PAUSED', '재개'],
+    ['RUNNING', '일시정지'],
+  ] as const) {
+    view.rerender(<PlankTimer state={state} />)
+    expect(document.activeElement).toBe(view.getByRole('button', { name }))
+  }
+})
+
+test('countdown ending leaves focus on other controls', () => {
+  const screen = (state: PlankState) => <><PlankTimer state={state} /><button type="button">목록</button></>
+  const view = render(screen('COUNTDOWN'))
+  const back = view.getByRole('button', { name: '목록' })
+  back.focus()
+  view.rerender(screen('RUNNING'))
+  expect(document.activeElement).toBe(back)
+})
