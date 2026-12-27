@@ -182,3 +182,13 @@ test('countdown ending leaves focus on other controls', () => {
   view.rerender(screen('RUNNING'))
   expect(document.activeElement).toBe(back)
 })
+
+test('a held Enter cannot activate the replacement timer action', () => {
+  const view = render(<PlankTimer state="IDLE" />)
+  for (const state of ['IDLE', 'COUNTDOWN', 'RUNNING', 'PAUSED', 'COMPLETED'] as const) {
+    view.rerender(<PlankTimer state={state} onNext={() => {}} />)
+    const button = view.getAllByRole('button')[0]
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false)
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: false })).toBe(true)
+  }
+})

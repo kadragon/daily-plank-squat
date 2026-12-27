@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { TIMER_COPY, formatSeconds, formatTomorrowRecommendation } from '../locales/ko'
 import type { TimedExerciseId } from '../storage/settings'
 import type { PlankState } from '../types'
@@ -38,6 +38,11 @@ function formatRemainingTime(remainingMs: number): string {
   const seconds = totalSeconds % 60
 
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+}
+
+// Focus follows the action, so a held Enter can otherwise activate its replacement.
+function ignoreRepeatedEnter(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.key === 'Enter' && event.repeat) event.preventDefault()
 }
 
 function PlayIcon() {
@@ -115,7 +120,7 @@ export default function PlankTimer({
   function renderNext() {
     if (!onNext) return null
     return (
-      <button ref={nextButtonRef} type="button" className="btn btn--primary timer-next" onClick={onNext}>
+      <button ref={nextButtonRef} onKeyDown={ignoreRepeatedEnter} type="button" className="btn btn--primary timer-next" onClick={onNext}>
         {TIMER_COPY.next}
         <span aria-hidden="true"> →</span>
       </button>
@@ -127,7 +132,7 @@ export default function PlankTimer({
       case 'IDLE':
         return (
           <div key={state} className="timer-controls">
-            <button ref={primaryButtonRef} type="button" className="btn timer-primary timer-primary--go" onClick={onStart} disabled={startDisabled}>
+            <button ref={primaryButtonRef} onKeyDown={ignoreRepeatedEnter} type="button" className="btn timer-primary timer-primary--go" onClick={onStart} disabled={startDisabled}>
               <PlayIcon />
               <span className="timer-primary__label">{TIMER_COPY.start}</span>
             </button>
@@ -136,13 +141,13 @@ export default function PlankTimer({
       case 'COUNTDOWN':
         return (
           <div key={state} className="timer-controls">
-            <button ref={primaryButtonRef} type="button" className="btn btn--danger timer-cancel" onClick={onCancel}>{TIMER_COPY.cancel}</button>
+            <button ref={primaryButtonRef} onKeyDown={ignoreRepeatedEnter} type="button" className="btn btn--danger timer-cancel" onClick={onCancel}>{TIMER_COPY.cancel}</button>
           </div>
         )
       case 'RUNNING':
         return (
           <div key={state} className="timer-controls">
-            <button ref={primaryButtonRef} type="button" className="btn timer-primary timer-primary--pause" onClick={onPause}>
+            <button ref={primaryButtonRef} onKeyDown={ignoreRepeatedEnter} type="button" className="btn timer-primary timer-primary--pause" onClick={onPause}>
               <PauseIcon />
               <span className="timer-primary__label">{TIMER_COPY.pause}</span>
             </button>
@@ -152,7 +157,7 @@ export default function PlankTimer({
       case 'PAUSED':
         return (
           <div key={state} className="timer-controls">
-            <button ref={primaryButtonRef} type="button" className="btn timer-primary timer-primary--go" onClick={onResume} disabled={startDisabled}>
+            <button ref={primaryButtonRef} onKeyDown={ignoreRepeatedEnter} type="button" className="btn timer-primary timer-primary--go" onClick={onResume} disabled={startDisabled}>
               <PlayIcon />
               <span className="timer-primary__label">{TIMER_COPY.resume}</span>
             </button>
