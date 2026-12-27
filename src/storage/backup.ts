@@ -217,7 +217,10 @@ export function exportBackup(now = new Date()): BackupExport {
   const entries = readStoredEntries().toSorted((a, b) => (entryDate(a) ?? '').localeCompare(entryDate(b) ?? ''))
   for (const entry of entries) {
     try {
-      records.push(readDailyRecord(asDailyRecord(entry, false), 'record'))
+      const record = readDailyRecord(asDailyRecord(entry, false), 'record')
+      // Import requires unique dates. The sorted list keeps the first readable entry, as opening a day does.
+      if (records.at(-1)?.date === record.date) skippedDates.push(record.date)
+      else records.push(record)
     } catch {
       skippedDates.push(entryDate(entry))
     }

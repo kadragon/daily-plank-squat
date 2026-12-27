@@ -446,3 +446,17 @@ test('replacing a date stored twice leaves only the backup record', () => {
   applyRestore(backup, { conflicts: { '2026-08-01': 'replace' }, includeSettings: false })
   expect(loadAllRecords()).toEqual([first, other])
 })
+
+test('export reports duplicate stored dates and keeps the first readable workout for each day', () => {
+  const first = sampleRecord('2026-08-01', 1)
+  const second = sampleRecord(first.date, 2)
+  const other = sampleRecord('2026-08-02', 3)
+  const stored = JSON.stringify([first, other, second])
+  localStorage.setItem('daily-records', stored)
+
+  const { backup, skippedDates } = exportBackup()
+
+  expect(parseOk(serializeBackup(backup)).records).toEqual([first, other])
+  expect(skippedDates).toEqual([second.date])
+  expect(localStorage.getItem('daily-records')).toBe(stored)
+})
