@@ -221,12 +221,15 @@ export function saveRecord(record: DailyRecord): void {
 
   // Work on the raw entries: readAll drops the ones it cannot read, and writing its result back would delete them.
   const entries = readEntriesForUpdate()
-  const existingIndex = entries.findIndex((entry) => entryDate(entry) === record.date)
-  if (existingIndex >= 0) {
-    entries[existingIndex] = record
-  } else {
-    entries.push(record)
+  // Update the same entry the day was opened from. Never silently discard an unreadable workout.
+  const sameDate = (entry: unknown) => entryDate(entry) === record.date
+  let index = entries.findIndex((entry) => sameDate(entry) && asDailyRecord(entry, false) !== null)
+  if (index < 0) {
+    index = entries.findIndex(sameDate)
+    if (index >= 0) keepUnreadableCopy(JSON.stringify([entries[index]]))
   }
+  if (index >= 0) entries[index] = record
+  else entries.push(record)
   localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
 }
 

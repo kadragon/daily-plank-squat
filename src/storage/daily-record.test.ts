@@ -395,3 +395,27 @@ test('a malformed stored date cannot make the next workout unreadable on reload'
   expect(loadWorkoutHistoryRecords().map((record) => record.date)).toEqual([today])
   expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[0]).toEqual(malformed)
 })
+
+test('saving a date with an incomplete workout preserves its original data before replacement', () => {
+  const date = '2026-02-18'
+  const raw = JSON.stringify([{ ...sampleRecord(date), plank: { actual_sec: 45, success: true } }])
+  localStorage.setItem(STORAGE_KEY, raw)
+  const records = loadAllRecords()
+  const slots = createDayState(records, date).slots
+  slots.squat.count = 5
+  saveRecord(buildDailyRecord({ today: date, records, ...slots }).record)
+
+  expect(localStorage.getItem('daily-records-unreadable')).toBe(raw)
+  expect(loadAllRecords()[0]?.squat.actual_reps).toBe(5)
+})
+
+test('saving updates the readable record the app opened even when an unreadable copy comes first', () => {
+  const record = sampleRecord('2026-02-18')
+  const unreadable = { date: record.date, note: 'keep' }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([unreadable, record]))
+  const updated = { ...record, fatigue: 0.9 }
+
+  saveRecord(updated)
+
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '')).toEqual([unreadable, updated])
+})
