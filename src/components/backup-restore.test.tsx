@@ -401,3 +401,19 @@ test('restore shows the editable workout even when a damaged copy precedes it', 
   expect(keep.parentElement?.textContent).toContain('플랭크 75초')
   expect(view.getByRole('region', { name: '복원 미리보기' }).textContent).toContain('2개')
 })
+
+test('both restore choices name a differing hang behind a damaged duplicate', async () => {
+  const date = '2026-09-01'
+  const record = sampleRecord(date, 60)
+  record.deadhang.actual_sec = 40
+  saveRecord(record)
+  const text = exportBackupText()
+  record.deadhang.actual_sec = 20
+  localStorage.setItem('daily-records', JSON.stringify([{ date }, record]))
+
+  const view = render(<BackupRestore onRestored={() => {}} />)
+  chooseFile(view.getByLabelText('백업 파일'), text)
+  const backup = await view.findByLabelText(/백업 기록 사용/)
+  expect(backup.parentElement?.textContent).toContain('데드행 40초')
+  expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toContain('데드행 20초')
+})

@@ -97,15 +97,19 @@ function differingRunParts(record: DailyRecord, other: DailyRecord): string[] {
 }
 
 // Show only the parts that differ; when only derived fields (fatigue) differ, fall back to the main summary.
-function describeConflict(record: DailyRecord | null, other: DailyRecord | null): string {
+function describeConflict(record: DailyRecord | null, others: (DailyRecord | null)[]): string {
   if (!record) return BACKUP_COPY.unreadableRecord
   const parts = recordParts(record)
-  const otherParts = other ? recordParts(other) : parts
-  const differing = [
-    ...parts.filter((part, i) => part !== otherParts[i]),
-    ...(other ? differingRunParts(record, other) : []),
-  ]
-  return (differing.length > 0 ? differing : parts.slice(0, 3)).join(' · ')
+  const differing = new Set<string>()
+  for (const other of others) {
+    if (!other) continue
+    const otherParts = recordParts(other)
+    parts.forEach((part, i) => {
+      if (part !== otherParts[i]) differing.add(part)
+    })
+    for (const part of differingRunParts(record, other)) differing.add(part)
+  }
+  return (differing.size > 0 ? [...differing] : parts.slice(0, 3)).join(' · ')
 }
 
 export default function BackupRestore({ onRestored, downloadFile = downloadViaBlob }: BackupRestoreProps) {
@@ -234,7 +238,7 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
                     checked={choice === 'keep'}
                     onChange={() => setChoice(conflict.date, 'keep')}
                   />
-                  {BACKUP_COPY.currentChoice(conflict.stored.map((copy) => describeConflict(copy, conflict.incoming)).join(' / '))}
+                  {BACKUP_COPY.currentChoice(conflict.stored.map((copy) => describeConflict(copy, [conflict.incoming])).join(' / '))}
                 </label>
                 <label>
                   <input
@@ -243,7 +247,7 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
                     checked={choice === 'replace'}
                     onChange={() => setChoice(conflict.date, 'replace')}
                   />
-                  {BACKUP_COPY.backupChoice(describeConflict(conflict.incoming, conflict.existing))}
+                  {BACKUP_COPY.backupChoice(describeConflict(conflict.incoming, conflict.stored))}
                 </label>
               </fieldset>
             )
