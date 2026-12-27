@@ -202,7 +202,6 @@ export const BACKUP_COPY = {
   note: '파일은 이 기기에만 저장되며 업로드되지 않습니다.',
   export: '백업 내보내기',
   restoreFromFile: '파일에서 복원',
-  fileAriaLabel: '백업 파일',
   exported: (count: number) => `기록 ${count}개를 내보냈습니다.`,
   exportedWithSkipped: (count: number, skippedDates: readonly (string | null)[]) =>
     `기록 ${count}개를 내보냈습니다. 잘못된 기록은 건너뛰었습니다: ${skippedDates.map((date) => date ?? '날짜 미확인').join(', ')}.`,

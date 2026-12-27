@@ -216,7 +216,6 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
             ref={fileRef}
             type="file"
             accept="application/json,.json"
-            aria-label={BACKUP_COPY.fileAriaLabel}
             onChange={(e) => { void handleFileChange(e.currentTarget) }}
           />
         </label>
