@@ -33,6 +33,8 @@ test('buildHealthPayload computes duration with reps conversion (2 sec per rep)'
   expect(payload.plank_actual_sec).toBe(75)
   expect(payload.squat_actual_reps).toBe(18)
   expect(payload.pushup_actual_reps).toBe(12)
+  expect(payload.dumbbell_actual_reps).toBe(8)
+  expect(payload.fatigue).toBe(0.42)
   expect(payload.deadhang_actual_sec).toBe(40)
 })
 

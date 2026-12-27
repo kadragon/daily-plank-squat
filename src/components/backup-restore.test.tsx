@@ -203,6 +203,32 @@ test.each([true, false])('restore honors the visible settings choice (checked=%p
   expect(loadSettings().countdownSec).toBe(checked ? original.countdownSec : 8)
 })
 
+test('a failed restore write reports the error and can be retried', async () => {
+  saveRecord(sampleRecord('2026-09-01', 60))
+  const text = exportBackupText()
+  localStorage.clear()
+  let restored = false
+  const view = render(<BackupRestore onRestored={() => { restored = true }} />)
+  chooseFile(view.getByLabelText('백업 파일'), text)
+  const apply = await view.findByText('복원 적용')
+  const { setItem } = localStorage
+  try {
+    Object.defineProperty(localStorage, 'setItem', {
+      configurable: true,
+      value() { throw new DOMException('Storage full', 'QuotaExceededError') },
+    })
+    fireEvent.click(apply)
+    expect(restored).toBe(false)
+    expect(view.getByRole('status').textContent).toContain('복원하지 못했습니다')
+    expect(loadAllRecords()).toEqual([])
+  } finally {
+    Object.defineProperty(localStorage, 'setItem', { configurable: true, value: setItem })
+  }
+  fireEvent.click(view.getByText('복원 적용'))
+  expect(restored).toBe(true)
+  expect(loadAllRecords()[0].plank.actual_sec).toBe(60)
+})
+
 test('cancel leaves storage untouched', async () => {
   saveRecord(sampleRecord('2026-09-01', 90))
   const text = exportBackupText()
