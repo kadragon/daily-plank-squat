@@ -258,9 +258,9 @@ export function percentile(values: number[], p: number): number {
   return lowerValue * (1 - weight) + upperValue * weight
 }
 
-function hasFailureStreak(records: DailyRecord[], id: ExerciseId): boolean {
-  if (records.length < FAILURE_STREAK_DAYS) return false
-  const tail = sortByDateAscending(records).slice(-FAILURE_STREAK_DAYS)
+function hasFailureStreak(sorted: DailyRecord[], id: ExerciseId, consecutiveDays: number): boolean {
+  if (consecutiveDays < FAILURE_STREAK_DAYS) return false
+  const tail = sorted.slice(-FAILURE_STREAK_DAYS)
   return tail.every((record) => exerciseResult(record, id)?.success === false)
 }
 
@@ -406,7 +406,7 @@ export function computeTomorrowPlan(
     return computeNextTargetValue(
       last.target,
       latest.fatigue,
-      hasFailureStreak(sorted, id),
+      hasFailureStreak(sorted, id, consecutiveDays),
       last.success,
       consecutiveDays,
       missedDays,
