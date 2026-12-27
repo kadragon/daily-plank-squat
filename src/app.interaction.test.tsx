@@ -2196,3 +2196,17 @@ describe('App left open past midnight', () => {
     expect(view.getByText('자정 전에 시작한 운동이라 1월 5일 기록에 저장했습니다.')).toBeTruthy()
   })
 })
+
+test('settings fields identify the exercise and unit when navigating by textbox', () => {
+  const view = render(<App initialView="settings" />)
+  for (const [name, id] of [
+    ['플랭크 목표 (초)', 'target-plank'],
+    ['스쿼트 목표 (회)', 'target-squat'],
+    ['푸시업 목표 (회)', 'target-pushup'],
+    ['데드행 목표 (초)', 'target-deadhang'],
+    ['덤벨 컬 목표 (회)', 'target-dumbbell'],
+    ['카운트다운 (초)', 'countdown-sec'],
+  ]) {
+    expect(view.getByRole('textbox', { name }).id).toBe(`settings-${id}`)
+  }
+})
