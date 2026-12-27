@@ -94,3 +94,10 @@ test('a cancelled run restores as cancelled, and legacy records fall back to suc
   expect(slots.plank).toMatchObject({ success: false, cancelled: true })
   expect(slots.deadhang).toMatchObject({ success: false, cancelled: true })
 })
+
+test('a day restored without dumbbell curls opens with a usable first target', () => {
+  seedToday({ dumbbell: null })
+  const today = getTodayDateKey()
+  const { slots } = createDayState(loadAllRecords(), today)
+  expect(slots.dumbbell).toEqual(createDayState([], today).slots.dumbbell)
+})

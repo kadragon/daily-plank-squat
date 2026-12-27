@@ -1,6 +1,6 @@
 import { exerciseResult, perExercise } from '../models/exercise-result'
 import type { RepsExerciseId, TimedExerciseId } from '../storage/settings'
-import { planForDate, type DaySlots } from './build-daily-record'
+import { BASE_TARGETS, planForDate, type DaySlots } from './build-daily-record'
 import type { DailyRecord, ExerciseRecord } from '../types'
 
 export interface DayState {
@@ -30,7 +30,7 @@ export function timedSlot(target: number, actual: number, reached: boolean, inac
 export function createDayState(records: DailyRecord[], today: string): DayState {
   const record = records.find(({ date }) => date === today)
   const { exercises, fatigue } = record
-    ? { exercises: perExercise((id) => ({ target: exerciseResult(record, id)?.target ?? 0 })), fatigue: record.fatigue }
+    ? { exercises: perExercise((id) => ({ target: exerciseResult(record, id)?.target ?? BASE_TARGETS[id] })), fatigue: record.fatigue }
     : planForDate(records, today)
 
   const timed = (id: TimedExerciseId) => timedSlot(
