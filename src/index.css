@@ -1395,7 +1395,7 @@ body {
 .settings__backup-note,
 .settings__backup-message {
   margin: 0;
-  color: var(--stone);
+  color: var(--mute);
   font-size: 0.9rem;
 }
 
