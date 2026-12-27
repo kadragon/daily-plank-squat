@@ -1,3 +1,5 @@
+import { BASE_TARGETS } from '../models/exercise-result'
+import { isRepsTargetMet, normalizeDumbbellGoal } from '../models/reps-counter'
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, PushupRecord, SquatRecord } from '../types'
 import { getTodayDateKey, isValidDateKey } from '../utils/date-key'
 
@@ -108,11 +110,11 @@ function asDumbbellRecord(value: unknown): DumbbellRecord | null {
     && typeof value.actual_reps === 'number'
     && typeof value.success === 'boolean'
   ) {
-    return {
+    return normalizeDumbbellGoal({
       target_reps: value.target_reps,
       actual_reps: value.actual_reps,
       success: value.success,
-    }
+    })
   }
 
   return null
@@ -162,7 +164,7 @@ export function asDailyRecord(value: unknown, allowMissingTarget: boolean): Dail
     flag_suspicious: typeof value.flag_suspicious === 'boolean' ? value.flag_suspicious : false,
     squat_completed: typeof value.squat_completed === 'boolean' ? value.squat_completed : false,
     pushup_completed: typeof value.pushup_completed === 'boolean' ? value.pushup_completed : false,
-    dumbbell_completed: typeof value.dumbbell_completed === 'boolean' ? value.dumbbell_completed : false,
+    dumbbell_completed: dumbbell !== null && value.dumbbell_completed === true,
     day_type,
   }
 }
@@ -207,13 +209,34 @@ export function readEntriesForUpdate(): unknown[] {
   return []
 }
 
+// Only the editable day and planner need fallback goals. History and backup must see the original.
+function repairInvalidGoals(record: DailyRecord): void {
+  // A negative goal can make logarithmic load non-finite. Repair only that goal
+  // so saving another exercise still carries forward all of today's actuals.
+  const invalidGoal = (goal: number) => !Number.isFinite(goal) || goal < 0
+  for (const id of ['plank', 'deadhang'] as const) {
+    const run = record[id]
+    if (!invalidGoal(run.target_sec)) continue
+    run.target_sec = BASE_TARGETS[id]
+    run.success = (run.cancelled === undefined ? run.success : !run.cancelled) && run.actual_sec >= run.target_sec
+  }
+  for (const id of ['squat', 'pushup', 'dumbbell'] as const) {
+    const set = record[id]
+    if (!set || !invalidGoal(set.target_reps)) continue
+    set.target_reps = BASE_TARGETS[id]
+    set.success = isRepsTargetMet(set.actual_reps, set.target_reps)
+  }
+}
+
 function readAll(allowMissingTarget = false): DailyRecord[] {
   const records: DailyRecord[] = []
   const partial: DailyRecord[] = []
   for (const entry of readStoredEntries()) {
     const record = asDailyRecord(entry, false)
-    if (record) records.push(record)
-    else if (allowMissingTarget) {
+    if (record) {
+      if (!allowMissingTarget) repairInvalidGoals(record)
+      records.push(record)
+    } else if (allowMissingTarget) {
       const fallback = asDailyRecord(entry, true)
       if (fallback) partial.push(fallback)
     }

@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { createDayState } from './day-state'
 import { loadAllRecords } from '../storage/daily-record'
 import type { DailyRecord } from '../types'
-import { getTodayDateKey } from '../utils/date-key'
+import { addDaysToDateKey, getTodayDateKey } from '../utils/date-key'
 
 function createMemoryStorage(): Storage {
   const data = new Map<string, string>()
@@ -100,4 +100,21 @@ test('a day restored without dumbbell curls opens with a usable first target', (
   const today = getTodayDateKey()
   const { slots } = createDayState(loadAllRecords(), today)
   expect(slots.dumbbell).toEqual(createDayState([], today).slots.dumbbell)
+})
+
+test('a zero dumbbell goal written by an older client cannot carry into today or tomorrow', () => {
+  const today = getTodayDateKey()
+  seedToday({ dumbbell: { target_reps: 0, actual_reps: 0, success: false } })
+  const records = loadAllRecords()
+  const start = createDayState([], today).slots.dumbbell
+  expect(createDayState(records, today).slots.dumbbell).toEqual(start)
+  expect(createDayState(records, addDaysToDateKey(today, 1)).slots.dumbbell).toEqual(start)
+})
+
+test('three empty legacy curl slots add neither fatigue nor a failure streak', () => {
+  seedToday({ dumbbell: { target_reps: 0, actual_reps: 0, success: false } })
+  const [record] = loadAllRecords()
+  const days = ['2026-09-01', '2026-09-02', '2026-09-03'].map((date) => ({ ...record, date }))
+  const missing = days.map((day) => ({ ...day, dumbbell: null }))
+  expect(createDayState(days, '2026-09-04')).toEqual(createDayState(missing, '2026-09-04'))
 })

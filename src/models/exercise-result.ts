@@ -1,5 +1,13 @@
 import { isTimedExercise, type ExerciseId } from '../storage/settings'
-import type { DailyRecord } from '../types'
+import type { BaseTargets, DailyRecord } from '../types'
+
+export const BASE_TARGETS: BaseTargets = {
+  plank: 60,
+  squat: 20,
+  pushup: 15,
+  deadhang: 30,
+  dumbbell: 10,
+}
 
 /** What a day's record holds for one exercise: seconds for a timed one, repetitions for the others. */
 export interface ExerciseResult {

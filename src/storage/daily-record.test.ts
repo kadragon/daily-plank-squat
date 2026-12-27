@@ -440,3 +440,33 @@ test('history prefers the workout opened for editing over an earlier copy missin
 
   expect(loadWorkoutHistoryRecords()).toEqual([record])
 })
+
+test('a mixed legacy squat with a negative goal cannot corrupt a new workout', () => {
+  const damaged = { ...sampleRecord('2026-02-17'), squat: { target_count: -20, actual_reps: 8, success: false } }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([damaged]))
+  const today = '2026-02-18'
+  const records = loadAllRecords()
+  const slots = createDayState(records, today).slots
+  slots.pushup.count = 5
+  saveRecord(buildDailyRecord({ today, records, ...slots }).record)
+
+  expect(loadAllRecords().find(({ date }) => date === today)?.pushup.actual_reps).toBe(5)
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[0]).toEqual(damaged)
+  expect(loadWorkoutHistoryRecords().find(({ date }) => date === damaged.date)?.squat.actual_reps).toBe(8)
+})
+
+test('one damaged goal leaves same-day actuals intact after another exercise is saved', () => {
+  const today = '2026-02-18'
+  const record = sampleRecord(today)
+  record.pushup.target_reps = -5
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([record]))
+  const records = loadAllRecords()
+  const slots = createDayState(records, today).slots
+  slots.squat.count++
+  saveRecord(buildDailyRecord({ today, records, ...slots }).record)
+
+  const [saved] = loadAllRecords()
+  expect(saved.plank.actual_sec).toBe(60)
+  expect(saved.pushup.actual_reps).toBe(15)
+  expect(saved.squat.actual_reps).toBe(21)
+})

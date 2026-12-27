@@ -10,7 +10,7 @@ import {
   previewRestore,
   serializeBackup,
 } from './backup'
-import { loadAllRecords, saveRecord } from './daily-record'
+import { loadAllRecords, loadWorkoutHistoryRecords, saveRecord } from './daily-record'
 import { loadSettings, saveSettings, type AppSettings } from './settings'
 import type { DailyRecord } from '../types'
 import { addDaysToDateKey } from '../utils/date-key'
@@ -514,4 +514,50 @@ test('a legacy squat goal paired with actual_reps survives opening and exporting
   const expected = { ...record, squat: { target_reps: 20, actual_reps: 21, success: true } }
   expect(parseOk(serializeBackup(backup)).records).toEqual([expected])
   expect(loadAllRecords()).toEqual([expected])
+})
+
+test('a kept date that disappears after preview cannot turn into a new restore', () => {
+  const date = '2026-09-01'
+  saveRecord(sampleRecord(date, 1))
+  const backup = { ...createBackup(), records: [sampleRecord(date, 2), sampleRecord('2026-09-02')] }
+  expect(previewRestore(backup).conflicts[0]?.date).toBe(date)
+  localStorage.removeItem('daily-records')
+  const before = snapshotStorage()
+
+  expect(() => applyRestore(backup, { conflicts: {}, includeSettings: false })).toThrow()
+  expect(snapshotStorage()).toEqual(before)
+})
+
+test('a legacy backup with a zero curl goal does not restore a zero-rep success', () => {
+  const record = sampleRecord('2026-09-01')
+  record.dumbbell = { target_reps: 0, actual_reps: 0, success: true }
+  record.dumbbell_completed = true
+  saveRecord(record)
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [record] }))
+
+  expect(backup.records[0].dumbbell).toBeNull()
+  expect(backup.records[0].dumbbell_completed).toBe(false)
+  expect(previewRestore(backup).identicalDates).toEqual([record.date])
+  expect(createBackup().records).toEqual(backup.records)
+})
+
+test('a zero curl goal with real reps keeps the count and checks the starting goal', () => {
+  const record = sampleRecord('2026-09-01')
+  record.dumbbell = { target_reps: 0, actual_reps: 4, success: true }
+  saveRecord(record)
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [record] }))
+  expect(backup.records[0].dumbbell).toEqual({ target_reps: 10, actual_reps: 4, success: false })
+  expect(createBackup().records).toEqual(backup.records)
+})
+
+test('a damaged squat goal cannot masquerade as a known goal in history or restore', () => {
+  const record = sampleRecord('2026-09-01', 1)
+  record.squat = { target_reps: 20, actual_reps: 7, success: false }
+  const backup = { ...createBackup(), records: [record] }
+  const damaged = { ...record, squat: { ...record.squat, target_reps: -5 } }
+  localStorage.setItem('daily-records', JSON.stringify([damaged]))
+
+  expect(previewRestore(backup).conflicts[0]?.date).toBe(record.date)
+  expect(loadWorkoutHistoryRecords()[0].squat.target_reps).toBeLessThanOrEqual(0)
+  expect(exportBackup().skippedDates).toEqual([record.date])
 })

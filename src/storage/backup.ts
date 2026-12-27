@@ -1,3 +1,4 @@
+import { normalizeDumbbellGoal } from '../models/reps-counter'
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, SquatRecord } from '../types'
 import { isValidDateKey, toLocalDateKey } from '../utils/date-key'
 import {
@@ -27,6 +28,7 @@ export interface RestoreConflict {
   date: string
   // A missing target reads as 0; null when the stored entry cannot be shown at all.
   existing: DailyRecord | null
+  stored: (DailyRecord | null)[]
   incoming: DailyRecord
 }
 
@@ -109,7 +111,7 @@ function readDailyRecord(value: unknown, path: string): DailyRecord {
 
   const dumbbell: DumbbellRecord | null = obj.dumbbell === null
     ? null
-    : readRepsRecord(obj.dumbbell, `${path}.dumbbell`)
+    : normalizeDumbbellGoal(readRepsRecord(obj.dumbbell, `${path}.dumbbell`))
 
   // Key order mirrors daily-record.ts so serialized records compare byte-for-byte.
   return {
@@ -130,7 +132,7 @@ function readDailyRecord(value: unknown, path: string): DailyRecord {
     flag_suspicious: readBoolean(obj.flag_suspicious, `${path}.flag_suspicious`),
     squat_completed: readBoolean(obj.squat_completed, `${path}.squat_completed`),
     pushup_completed: readBoolean(obj.pushup_completed, `${path}.pushup_completed`),
-    dumbbell_completed: readBoolean(obj.dumbbell_completed, `${path}.dumbbell_completed`),
+    dumbbell_completed: readBoolean(obj.dumbbell_completed, `${path}.dumbbell_completed`) && dumbbell !== null,
     day_type,
   }
 }
@@ -301,7 +303,9 @@ export function previewRestore(backup: BackupFile): RestorePreview {
       preview.identicalDates.push(incoming.date)
     } else {
       conflicts.set(incoming.date, JSON.stringify(stored))
-      preview.conflicts.push({ date: incoming.date, existing: asDailyRecord(stored[differing], true), incoming })
+      // Replacing a date removes every copy, including readable ones behind a damaged entry.
+      const copies = stored.map((entry) => asDailyRecord(entry, true))
+      preview.conflicts.push({ date: incoming.date, existing: copies[differing], stored: copies, incoming })
     }
   }
 
@@ -315,6 +319,7 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
 
   // Work on the raw entries, so the ones that cannot be read as records are written back too.
   const stored = readEntriesForUpdate()
+  const storedDates = new Set(stored.map(entryDate))
 
   // A choice to replace what was shown does not cover newer data from another tab.
   const seen = previewed.get(backup)
@@ -330,7 +335,8 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
       }
     }
     for (const [date, shown] of seen.conflicts) {
-      if (options.conflicts[date] !== 'replace') continue
+      // Keep follows newer local edits, but never imports a backup the user declined.
+      if (options.conflicts[date] !== 'replace' && storedDates.has(date)) continue
       const current = stored.filter((entry) => entryDate(entry) === date)
       if (JSON.stringify(current) !== shown) throw new StaleRestorePreviewError('Workout changed after restore preview')
     }
@@ -345,7 +351,6 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
     [SETTINGS_STORAGE_KEY]: previousSettings,
   }))
 
-  const storedDates = new Set(stored.map(entryDate))
   const written = backup.records.filter(({ date }) => !storedDates.has(date) || options.conflicts[date] === 'replace')
   const writtenDates = new Set<string | null>(written.map((record) => record.date))
   const entries = [...stored.filter((entry) => !writtenDates.has(entryDate(entry))), ...written]
