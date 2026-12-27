@@ -154,8 +154,10 @@ export function saveOpenDays(
   let records = ledger.records
 
   function write(date: string) {
-    slots[date] = mergedSlots(pending, date, live, loadRecords())
-    const built = buildDailyRecord({ today: date, records, ...slots[date] })
+    // A storage event may still be queued. Use the same snapshot for the day's results and its history.
+    const stored = loadRecords()
+    slots[date] = mergedSlots(pending, date, live, stored)
+    const built = buildDailyRecord({ today: date, records: stored, ...slots[date] })
     if (!save(built.record)) return
     records = built.records
     delete unsaved[date]

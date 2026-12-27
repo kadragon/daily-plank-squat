@@ -87,3 +87,15 @@ test('an overnight hold keeps the other results another window saved for the day
   expect(fifth.squat.actual_reps).toBe(20)
   expect(fifth.squat_completed).toBe(true)
 })
+
+test('a save before the storage event uses the history another tab just restored', () => {
+  const today = '2026-01-06'
+  const ledger = createDayLedger([], today)
+  const yesterday = recordAfter([], '2026-01-05', withSquats(40))
+  const store = createStore([yesterday])
+
+  const saved = saveOpenDays(ledger, withSquats(5), ['squat'], store.save, store.load)
+
+  expect(store.get(today)).toEqual(recordAfter([yesterday], today, withSquats(5)))
+  expect(saved.records).toEqual(store.load())
+})
