@@ -432,3 +432,11 @@ test('history totals and charts use the first readable workout for each date', (
   expect(buildDailyStatsSeries(history, 'all', first.date)[0]?.actuals?.squat).toBe(20)
   expect(localStorage.getItem(STORAGE_KEY)).toBe(stored)
 })
+
+test('history prefers the workout opened for editing over an earlier copy missing its goal', () => {
+  const record = sampleRecord('2026-02-18')
+  const partial = { ...record, plank: { actual_sec: 45, success: true } }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([partial, record]))
+
+  expect(loadWorkoutHistoryRecords()).toEqual([record])
+})

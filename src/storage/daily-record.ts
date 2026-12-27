@@ -208,9 +208,18 @@ export function readEntriesForUpdate(): unknown[] {
 }
 
 function readAll(allowMissingTarget = false): DailyRecord[] {
-  return readStoredEntries()
-    .map((record) => asDailyRecord(record, allowMissingTarget))
-    .filter((record): record is DailyRecord => record !== null)
+  const records: DailyRecord[] = []
+  const partial: DailyRecord[] = []
+  for (const entry of readStoredEntries()) {
+    const record = asDailyRecord(entry, false)
+    if (record) records.push(record)
+    else if (allowMissingTarget) {
+      const fallback = asDailyRecord(entry, true)
+      if (fallback) partial.push(fallback)
+    }
+  }
+  // History uses a partial entry only if no complete record exists for the date.
+  return records.concat(partial)
 }
 
 export function entryDate(entry: unknown): string | null {
