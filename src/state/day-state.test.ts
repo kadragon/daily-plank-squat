@@ -2,7 +2,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { createDayState } from './day-state'
 import { loadAllRecords } from '../storage/daily-record'
 import type { DailyRecord } from '../types'
-import { getTodayDateKey } from '../utils/date-key'
+import { addDaysToDateKey, getTodayDateKey } from '../utils/date-key'
 
 function createMemoryStorage(): Storage {
   const data = new Map<string, string>()
@@ -100,4 +100,13 @@ test('a day restored without dumbbell curls opens with a usable first target', (
   const today = getTodayDateKey()
   const { slots } = createDayState(loadAllRecords(), today)
   expect(slots.dumbbell).toEqual(createDayState([], today).slots.dumbbell)
+})
+
+test('a zero dumbbell goal written by an older client cannot carry into today or tomorrow', () => {
+  const today = getTodayDateKey()
+  seedToday({ dumbbell: { target_reps: 0, actual_reps: 0, success: false } })
+  const records = loadAllRecords()
+  const start = createDayState([], today).slots.dumbbell
+  expect(createDayState(records, today).slots.dumbbell).toEqual(start)
+  expect(createDayState(records, addDaysToDateKey(today, 1)).slots.dumbbell).toEqual(start)
 })

@@ -527,3 +527,14 @@ test('a kept date that disappears after preview cannot turn into a new restore',
   expect(() => applyRestore(backup, { conflicts: {}, includeSettings: false })).toThrow()
   expect(snapshotStorage()).toEqual(before)
 })
+
+test('a legacy backup with a zero curl goal does not restore a zero-rep success', () => {
+  const record = sampleRecord('2026-09-01')
+  record.dumbbell = { target_reps: 0, actual_reps: 0, success: true }
+  saveRecord(record)
+  const backup = parseOk(serializeBackup({ ...createBackup(), records: [record] }))
+
+  expect(backup.records[0].dumbbell).toEqual({ target_reps: 10, actual_reps: 0, success: false })
+  expect(previewRestore(backup).identicalDates).toEqual([record.date])
+  expect(createBackup().records).toEqual(backup.records)
+})

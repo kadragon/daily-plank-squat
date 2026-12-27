@@ -1,3 +1,4 @@
+import { normalizeDumbbellGoal } from '../models/reps-counter'
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, PushupRecord, SquatRecord } from '../types'
 import { getTodayDateKey, isValidDateKey } from '../utils/date-key'
 
@@ -108,11 +109,11 @@ function asDumbbellRecord(value: unknown): DumbbellRecord | null {
     && typeof value.actual_reps === 'number'
     && typeof value.success === 'boolean'
   ) {
-    return {
+    return normalizeDumbbellGoal({
       target_reps: value.target_reps,
       actual_reps: value.actual_reps,
       success: value.success,
-    }
+    })
   }
 
   return null

@@ -1,3 +1,4 @@
+import { normalizeDumbbellGoal } from '../models/reps-counter'
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, SquatRecord } from '../types'
 import { isValidDateKey, toLocalDateKey } from '../utils/date-key'
 import {
@@ -110,7 +111,7 @@ function readDailyRecord(value: unknown, path: string): DailyRecord {
 
   const dumbbell: DumbbellRecord | null = obj.dumbbell === null
     ? null
-    : readRepsRecord(obj.dumbbell, `${path}.dumbbell`)
+    : normalizeDumbbellGoal(readRepsRecord(obj.dumbbell, `${path}.dumbbell`))
 
   // Key order mirrors daily-record.ts so serialized records compare byte-for-byte.
   return {

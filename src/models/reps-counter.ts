@@ -1,3 +1,5 @@
+import type { DumbbellRecord } from '../types'
+
 export function sanitizeDoneReps(value: number): number {
   if (!Number.isFinite(value)) return 0
   return Math.max(0, Math.floor(value))
@@ -5,4 +7,16 @@ export function sanitizeDoneReps(value: number): number {
 
 export function isRepsTargetMet(actualReps: number, targetReps: number): boolean {
   return actualReps >= targetReps
+}
+
+export const INITIAL_DUMBBELL_TARGET = 10
+
+// Older clients saved a missing curl exercise with a zero goal when another exercise changed.
+export function normalizeDumbbellGoal(record: DumbbellRecord): DumbbellRecord {
+  if (record.target_reps !== 0) return record
+  return {
+    ...record,
+    target_reps: INITIAL_DUMBBELL_TARGET,
+    success: isRepsTargetMet(record.actual_reps, INITIAL_DUMBBELL_TARGET),
+  }
 }
