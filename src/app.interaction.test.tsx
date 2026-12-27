@@ -2249,3 +2249,29 @@ test('opening and switching workouts starts at the top of the scrollable panel',
   fireEvent.click(getChip(view, '플랭크'))
   expect(stage().scrollTop).toBe(0)
 })
+
+test('pinch zoom reserves sideways drags for panning until the viewport returns to normal', () => {
+  const viewport = Object.assign(new happyWindow.EventTarget(), { scale: 1 })
+  const original = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+  Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true })
+  try {
+    const view = render(<App initialView="squat" />)
+    const main = view.getByRole('main')
+    function zoom(scale: number) {
+      viewport.scale = scale
+      act(() => { viewport.dispatchEvent(new happyWindow.Event('resize')) })
+    }
+    zoom(2)
+    expect(main.classList.contains('main-content--swipe')).toBe(false)
+    swipe(main, 260, 120)
+    expect(view.getByText('스쿼트 카운터')).toBeTruthy()
+
+    zoom(1)
+    expect(main.classList.contains('main-content--swipe')).toBe(true)
+    swipe(main, 260, 120)
+    expect(view.getByText('푸시업 카운터')).toBeTruthy()
+  } finally {
+    if (original) Object.defineProperty(window, 'visualViewport', original)
+    else Reflect.deleteProperty(window, 'visualViewport')
+  }
+})

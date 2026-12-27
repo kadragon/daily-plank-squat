@@ -572,7 +572,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
         </header>
         <main
           ref={mainRef}
-          className={`main-content${isWorkoutView(view) ? ' main-content--workout main-content--swipe' : ''}`}
+          className={`main-content${isWorkoutView(view) ? ' main-content--workout' : ''}${isWorkoutView(view) && !swipe.zoomed ? ' main-content--swipe' : ''}`}
           onPointerDown={swipe.handlePointerDown}
           onPointerUp={swipe.handlePointerUp}
           onPointerCancel={swipe.handlePointerCancel}
