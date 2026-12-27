@@ -10,7 +10,7 @@ import {
   previewRestore,
   serializeBackup,
 } from './backup'
-import { loadAllRecords, saveRecord } from './daily-record'
+import { loadAllRecords, loadWorkoutHistoryRecords, saveRecord } from './daily-record'
 import { loadSettings, saveSettings, type AppSettings } from './settings'
 import type { DailyRecord } from '../types'
 import { addDaysToDateKey } from '../utils/date-key'
@@ -548,4 +548,16 @@ test('a zero curl goal with real reps keeps the count and checks the starting go
   const backup = parseOk(serializeBackup({ ...createBackup(), records: [record] }))
   expect(backup.records[0].dumbbell).toEqual({ target_reps: 10, actual_reps: 4, success: false })
   expect(createBackup().records).toEqual(backup.records)
+})
+
+test('a damaged squat goal cannot masquerade as a known goal in history or restore', () => {
+  const record = sampleRecord('2026-09-01', 1)
+  record.squat = { target_reps: 20, actual_reps: 7, success: false }
+  const backup = { ...createBackup(), records: [record] }
+  const damaged = { ...record, squat: { ...record.squat, target_reps: -5 } }
+  localStorage.setItem('daily-records', JSON.stringify([damaged]))
+
+  expect(previewRestore(backup).conflicts[0]?.date).toBe(record.date)
+  expect(loadWorkoutHistoryRecords()[0].squat.target_reps).toBeLessThanOrEqual(0)
+  expect(exportBackup().skippedDates).toEqual([record.date])
 })
