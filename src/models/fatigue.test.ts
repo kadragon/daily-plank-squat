@@ -651,6 +651,19 @@ test('computeTomorrowPlan — recovery day produces reduced targets and recovery
   expect(plan.exercises.squat.target).toBe(Math.max(baseTargets.squat, Math.round(30 * RECOVERY_LOAD_FACTOR)))
 })
 
+test('weekly limits use training targets and allow less growth for reps than for holds', () => {
+  const records = [
+    ...['01', '02', '03', '04'].map((day) => dailyRecord(`2026-01-${day}`, 120, 120, true, 20, 20, true)),
+    { ...dailyRecord('2026-01-05', 60, 60, true, 20, 20, true), day_type: 'recovery' as const },
+    dailyRecord('2026-01-11', 120, 120, true, 23, 23, true),
+  ]
+
+  const plan = computeTomorrowPlan(records, params, baseTargets, '2026-01-12')
+
+  expect(plan.exercises.plank.target).toBe(124)
+  expect(plan.exercises.squat).toEqual({ target: 23, reason: 'weekly_cap_hold' })
+})
+
 test('computeTomorrowPlan — weekly cap limits growth toward date-based baseline', () => {
   // Setup: 22 records (non-beginner), targets growing in blocks with gaps between blocks.
   // Gaps prevent consecutive training streak from hitting TRAINING_DAYS_BEFORE_RECOVERY=5.

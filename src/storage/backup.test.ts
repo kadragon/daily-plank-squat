@@ -120,6 +120,20 @@ test('export → restore into empty storage → identical to original (30 days +
   expect(loadSettings()).toEqual(sampleSettings())
 })
 
+test('backup keeps a workout without a core success and a disabled countdown', () => {
+  const record = sampleRecord('2026-09-01', 1)
+  record.squat = { target_reps: 20, actual_reps: 8, success: false }
+  saveRecord(record)
+  saveSettings({ ...loadSettings(), countdownSec: 0 })
+
+  const backup = parseOk(serializeBackup(createBackup()))
+  localStorage.clear()
+  applyRestore(backup, { conflicts: {}, includeSettings: true })
+
+  expect(loadAllRecords()).toEqual([record])
+  expect(loadSettings().countdownSec).toBe(0)
+})
+
 test('backup file carries schema_version and exported_at', () => {
   seedThirtyDays()
   const json = JSON.parse(serializeBackup(createBackup(new Date('2026-10-01T00:00:00Z'))))

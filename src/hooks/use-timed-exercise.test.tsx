@@ -293,7 +293,10 @@ test('cancelling a first countdown does not log or persist a run and can be star
   expect(persisted).toEqual([])
 
   act(() => view.result.current.handleStart())
-  now += 3_000
+  now += 2_999
+  flushFrames()
+  expect(view.result.current.state).toBe('COUNTDOWN')
+  now += 1
   flushFrames()
   expect(view.result.current.state).toBe('RUNNING')
 })

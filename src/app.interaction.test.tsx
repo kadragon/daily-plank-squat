@@ -1802,6 +1802,33 @@ describe('App left open past midnight', () => {
       Object.defineProperty(navigator, 'vibrate', { configurable: true, value: originalVibrate })
     })
 
+    test('a goal still sounds on a device without vibration', () => {
+      const originalAudio = Object.getOwnPropertyDescriptor(window, 'AudioContext')
+      let tones = 0
+      class TestAudio {
+        currentTime = 0
+        createOscillator() {
+          return {
+            frequency: { value: 0 },
+            connect() {},
+            start() { tones++ },
+            stop() {},
+          }
+        }
+        createGain() { return { gain: { value: 0 }, connect() {} } }
+      }
+      Object.defineProperty(navigator, 'vibrate', { configurable: true, value: undefined })
+      Object.defineProperty(window, 'AudioContext', { configurable: true, value: TestAudio })
+      try {
+        const view = render(<App initialView="squat" />)
+        tap(view.getByRole('button', { name: '스쿼트 완료' }))
+        expect(tones).toBe(1)
+      } finally {
+        if (originalAudio) Object.defineProperty(window, 'AudioContext', originalAudio)
+        else Reflect.deleteProperty(window, 'AudioContext')
+      }
+    })
+
     describe('when goal audio is unavailable', () => {
       const originalAudio = Object.getOwnPropertyDescriptor(window, 'AudioContext')
 

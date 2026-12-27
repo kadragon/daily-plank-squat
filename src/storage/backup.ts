@@ -46,6 +46,7 @@ export interface RestoreOptions {
 }
 
 class BackupValidationError extends Error {}
+export class StaleRestorePreviewError extends Error {}
 
 function fail(message: string): never {
   throw new BackupValidationError(message)
@@ -318,13 +319,23 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
   // A choice to replace what was shown does not cover newer data from another tab.
   const seen = previewed.get(backup)
   if (seen) {
+    // A new or identical date could now need a choice the preview never offered.
+    const incoming = new Map(backup.records.map((record) => [record.date, record]))
+    for (const entry of stored) {
+      const date = entryDate(entry)
+      if (!date || seen.conflicts.has(date)) continue
+      const record = incoming.get(date)
+      if (record && !matchesStoredEntry(entry, record)) {
+        throw new StaleRestorePreviewError('New conflict after restore preview')
+      }
+    }
     for (const [date, shown] of seen.conflicts) {
       if (options.conflicts[date] !== 'replace') continue
       const current = stored.filter((entry) => entryDate(entry) === date)
-      if (JSON.stringify(current) !== shown) throw new Error('Workout changed after restore preview')
+      if (JSON.stringify(current) !== shown) throw new StaleRestorePreviewError('Workout changed after restore preview')
     }
     if (options.includeSettings && JSON.stringify(loadSettings()) !== seen.settings) {
-      throw new Error('Settings changed after restore preview')
+      throw new StaleRestorePreviewError('Settings changed after restore preview')
     }
   }
 

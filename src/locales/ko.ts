@@ -209,6 +209,7 @@ export const BACKUP_COPY = {
   reading: '파일을 읽는 중…',
   readFailed: '파일을 읽지 못했습니다 — 변경된 내용이 없습니다.',
   invalid: (error: string) => `잘못된 백업 파일입니다 — 변경된 내용이 없습니다. (${error})`,
+  stalePreview: '미리보기 이후 기록이나 설정이 바뀌어 복원을 중단했습니다. 백업 파일을 다시 선택해 변경 사항을 확인하세요.',
   restoreFailed: '복원하지 못했습니다 — 기존 데이터를 유지했습니다.',
   previewAriaLabel: '복원 미리보기',
   previewSummary: (date: string, newCount: number, identicalCount: number, conflictCount: number) =>
