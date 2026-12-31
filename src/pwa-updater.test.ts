@@ -24,7 +24,8 @@ test('registration update runs immediately and on interval', () => {
     },
     {
       updateIntervalMs: 1234,
-      scheduleInterval: ((callback: () => void) => {
+      scheduleInterval: ((callback: () => void, delay: number) => {
+        expect(delay).toBe(1234)
         scheduledCallbacks.push(callback)
         return 99
       }) as unknown as typeof setInterval,
@@ -94,9 +95,13 @@ test('registration update runs when app returns to foreground', () => {
   onRegisteredSW?.('/sw.js', registration)
   expect(updateCalls).toEqual(['update'])
 
-  fakeDocument.visibilityState = 'visible'
   expect(addedHandlers).toHaveLength(1)
-  ;(addedHandlers[0] as () => void)()
+  const onVisibilityChange = addedHandlers[0] as () => void
+  onVisibilityChange()
+  expect(updateCalls).toEqual(['update'])
+
+  fakeDocument.visibilityState = 'visible'
+  onVisibilityChange()
   expect(updateCalls).toEqual(['update', 'update'])
 
   cleanup()
