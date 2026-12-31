@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { RestoreRecovery } from './components/backup-restore'
-import { PendingRestoreError, PENDING_RESTORE_KEY } from './storage/restore-status'
+import { hasPendingRestore, PendingRestoreError, PENDING_RESTORE_KEY } from './storage/restore-status'
 import PlankTimer from './components/plank-timer'
 import RepsCounter from './components/reps-counter'
 import Settings from './components/settings'
@@ -176,6 +176,8 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
   const { feedback: saveFeedback, showSaving, showSaved, showFailed, clearStored } = useSaveFeedback()
   // Kept apart because settings and targets are stored separately, so storing one does not mean the other is stored.
   const [unsavedSettings, setUnsavedSettings] = useState<Set<SettingKey> | null>(null)
+  // A successful import in another tab must not trigger unrelated, older failed edits.
+  const pausedSaves = useRef({ settings: false, records: false })
   const [targetUnsaved, setTargetUnsaved] = useState(false)
 
   const requestPersist = useCallback((reason: PersistReason = 'general') => {
@@ -274,7 +276,9 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
   function applySettings(next: AppSettings, key: SettingKey) {
     setAppSettings(next)
     const changed = new Set(unsavedSettings).add(key)
-    setUnsavedSettings(saveSettings(next, changed) ? null : changed)
+    const saved = saveSettings(next, changed)
+    pausedSaves.current.settings = !saved && hasPendingRestore()
+    setUnsavedSettings(saved ? null : changed)
   }
 
   function handleToggleExercise(id: ExerciseId, enabled: boolean) {
@@ -355,17 +359,26 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
     if (roll) applyDayRoll(roll)
   })
 
-  const reloadRecords = useEffectEvent(() => {
+  function retryPausedSaves() {
+    const paused = pausedSaves.current
+    pausedSaves.current = { settings: false, records: false }
+    if (paused.settings && unsavedSettings && saveSettings(appSettings, unsavedSettings)) setUnsavedSettings(null)
+    if (paused.records) requestPersist()
+  }
+
+  const reloadRecords = useEffectEvent((restoreFinished: boolean) => {
     const from = markUnsaved(ledgerRef.current, touchedRef.current)
     applyDayRoll(reloadDay(from, getLiveSlots(), getInProgress(), getTodayDateKey(), loadRecords))
+    if (restoreFinished) retryPausedSaves()
   })
 
   // Another tab stored records: without them this tab would go on from old values and save those again.
   useEffect(() => {
     const onStorage = ({ key, newValue }: StorageEvent) => {
       // The records event can arrive before a restore has committed or rolled back.
-      if (key === DAILY_RECORDS_STORAGE_KEY || (key === PENDING_RESTORE_KEY && newValue === null)) {
-        flushSync(() => reloadRecords())
+      const restoreFinished = key === PENDING_RESTORE_KEY && newValue === null
+      if (key === DAILY_RECORDS_STORAGE_KEY || restoreFinished) {
+        flushSync(() => reloadRecords(restoreFinished))
       }
     }
     window.addEventListener('storage', onStorage)
@@ -389,7 +402,8 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
     try {
       saveRecord(record)
       return true
-    } catch {
+    } catch (err) {
+      if (err instanceof PendingRestoreError) pausedSaves.current.records = true
       return false
     }
   }
@@ -566,6 +580,7 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
             day={today}
             saveFailed={unsavedSettings !== null || targetUnsaved}
             onRestored={() => window.location.reload()}
+            onRecovered={retryPausedSaves}
           />
         )
       default:

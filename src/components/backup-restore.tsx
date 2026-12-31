@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   applyRestore,
   backupDateKey,
@@ -15,7 +15,7 @@ import {
   serializeBackup,
   StaleRestorePreviewError,
 } from '../storage/backup'
-import { hasPendingRestore, PendingRestoreError } from '../storage/restore-status'
+import { hasPendingRestore, PendingRestoreError, PENDING_RESTORE_KEY } from '../storage/restore-status'
 import { BACKUP_COPY, DAY_TYPE_LABEL, EXERCISE_LABEL, HISTORY_COPY, formatExerciseValue } from '../locales/ko'
 import { exerciseResult } from '../models/exercise-result'
 import type { ExerciseId } from '../storage/settings'
@@ -23,6 +23,7 @@ import type { DailyRecord } from '../types'
 
 interface BackupRestoreProps {
   onRestored: () => void
+  onRecovered?: () => void
   downloadFile?: (fileName: string, contents: string) => void
 }
 
@@ -136,21 +137,25 @@ export function RestoreRecovery({ onRecovered }: { onRecovered: () => void }) {
   )
 }
 
-export default function BackupRestore({ onRestored, downloadFile = downloadViaBlob }: BackupRestoreProps) {
-  const [needsRecovery, setNeedsRecovery] = useState(() => {
-    try {
-      return hasPendingRestore()
-    } catch {
-      return false
-    }
-  })
+export default function BackupRestore({ onRestored, onRecovered, downloadFile = downloadViaBlob }: BackupRestoreProps) {
+  const [needsRecovery, setNeedsRecovery] = useState(hasPendingRestore)
   const [pending, setPending] = useState<PendingRestore | null>(null)
   const [message, setMessage] = useState('')
   const readIdRef = useRef(0)
   const fileRef = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    if (!needsRecovery) return
+    const onStorage = ({ key, newValue }: StorageEvent) => {
+      if (key === PENDING_RESTORE_KEY && newValue === null) setNeedsRecovery(false)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [needsRecovery])
+
   if (needsRecovery) {
     return <RestoreRecovery onRecovered={() => {
+      onRecovered?.()
       setNeedsRecovery(false)
       setMessage(BACKUP_COPY.recovered)
     }} />
