@@ -1032,6 +1032,56 @@ describe('App open in two tabs', () => {
     })
   })
 
+  test.each(['this', 'another'])('Paused edits are saved as soon as recovery finishes in %s tab', (tab) => {
+    const first = openTab('squat')
+    const savedAt = '2026-09-01T00:00:00.000Z'
+    localStorage.setItem('pre-restore-backup', JSON.stringify({
+      saved_at: savedAt, 'daily-records': null, 'app-settings': null,
+    }))
+    localStorage.setItem('pending-restore', savedAt)
+    fireEvent.click(first.getByRole('button', { name: '스쿼트 완료' }))
+    fireEvent.click(first.getByRole('button', { name: '설정' }))
+    setNumberInputValue(first.container.querySelector('#settings-countdown-sec') as Element, '3')
+    expect(readStoredRecords()).toEqual([])
+    expect(storedSettings()).toEqual({})
+
+    if (tab === 'this') {
+      fireEvent.click(first.getByText('복원 전 상태로 되돌리기'))
+    } else {
+      localStorage.removeItem('pending-restore')
+      fireEvent(window, Object.assign(new Event('storage'), { key: 'pending-restore', newValue: null }))
+    }
+
+    expect(readStoredRecords()[0]?.squat_completed).toBe(true)
+    expect(storedSettings().countdownSec).toBe(3)
+    expect(first.queryByRole('alert')).toBeNull()
+  })
+
+  test('A successful restore in another tab does not retry unrelated failed saves', () => {
+    const first = openTab('squat')
+    withFailingStorage(() => {
+      fireEvent.click(first.getByRole('button', { name: '스쿼트 완료' }))
+      fireEvent.click(first.getByRole('button', { name: '설정' }))
+      setNumberInputValue(first.container.querySelector('#settings-countdown-sec') as Element, '3')
+    })
+    seedTodayRecord({ squat: { target_reps: 20, actual_reps: 7, success: false } })
+    localStorage.setItem('app-settings', '{"countdownSec":8}')
+    fireEvent(window, Object.assign(new Event('storage'), { key: 'pending-restore', newValue: null }))
+    expect(readStoredRecords()[0]?.squat.actual_reps).toBe(7)
+    expect(storedSettings().countdownSec).toBe(8)
+  })
+
+  test('A tab reads restored records only after the restore marker clears', () => {
+    const first = openTab('squat')
+    localStorage.setItem('pending-restore', '2026-09-01T00:00:00.000Z')
+    seedTodayRecord({ squat: { target_reps: 20, actual_reps: 7, success: false } })
+    announceSave()
+    expect(first.getByRole('button', { name: /^완료 횟수 0회/ })).toBeTruthy()
+    localStorage.removeItem('pending-restore')
+    fireEvent(window, Object.assign(new Event('storage'), { key: 'pending-restore', newValue: null }))
+    expect(first.getByRole('button', { name: /^완료 횟수 7회/ })).toBeTruthy()
+  })
+
   test('Saving one exercise keeps the results another tab stored for the others', () => {
     const first = openTab('squat')
     const second = openTab('pushup')

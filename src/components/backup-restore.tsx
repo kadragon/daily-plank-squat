@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   applyRestore,
   backupDateKey,
@@ -10,10 +10,12 @@ import {
   exportBackup,
   parseBackup,
   previewRestore,
+  recoverPendingRestore,
   type RestorePreview,
   serializeBackup,
   StaleRestorePreviewError,
 } from '../storage/backup'
+import { hasPendingRestore, PendingRestoreError, PENDING_RESTORE_KEY } from '../storage/restore-status'
 import { BACKUP_COPY, DAY_TYPE_LABEL, EXERCISE_LABEL, HISTORY_COPY, formatExerciseValue } from '../locales/ko'
 import { exerciseResult } from '../models/exercise-result'
 import type { ExerciseId } from '../storage/settings'
@@ -21,6 +23,7 @@ import type { DailyRecord } from '../types'
 
 interface BackupRestoreProps {
   onRestored: () => void
+  onRecovered?: () => void
   downloadFile?: (fileName: string, contents: string) => void
 }
 
@@ -112,11 +115,51 @@ function describeConflict(record: DailyRecord | null, others: (DailyRecord | nul
   return (differing.size > 0 ? [...differing] : parts.slice(0, 3)).join(' · ')
 }
 
-export default function BackupRestore({ onRestored, downloadFile = downloadViaBlob }: BackupRestoreProps) {
+export function RestoreRecovery({ onRecovered }: { onRecovered: () => void }) {
+  const [failed, setFailed] = useState(false)
+
+  function handleRecover() {
+    try {
+      recoverPendingRestore()
+    } catch {
+      setFailed(true)
+      return
+    }
+    onRecovered()
+  }
+
+  return (
+    <section className="settings__backup">
+      <h3>{BACKUP_COPY.title}</h3>
+      <p role="alert">{failed ? BACKUP_COPY.recoveryFailed : BACKUP_COPY.recoveryNeeded}</p>
+      <button type="button" className="btn" onClick={handleRecover}>{BACKUP_COPY.recover}</button>
+    </section>
+  )
+}
+
+export default function BackupRestore({ onRestored, onRecovered, downloadFile = downloadViaBlob }: BackupRestoreProps) {
+  const [needsRecovery, setNeedsRecovery] = useState(hasPendingRestore)
   const [pending, setPending] = useState<PendingRestore | null>(null)
   const [message, setMessage] = useState('')
   const readIdRef = useRef(0)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!needsRecovery) return
+    const onStorage = ({ key, newValue }: StorageEvent) => {
+      if (key === PENDING_RESTORE_KEY && newValue === null) setNeedsRecovery(false)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [needsRecovery])
+
+  if (needsRecovery) {
+    return <RestoreRecovery onRecovered={() => {
+      onRecovered?.()
+      setNeedsRecovery(false)
+      setMessage(BACKUP_COPY.recovered)
+    }} />
+  }
 
   function dismissPreview() {
     setPending(null)
@@ -127,8 +170,9 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
     let result: BackupExport
     try {
       result = exportBackup()
-    } catch {
-      setMessage(BACKUP_COPY.storageReadFailed)
+    } catch (err) {
+      if (err instanceof PendingRestoreError) setNeedsRecovery(true)
+      else setMessage(BACKUP_COPY.storageReadFailed)
       return
     }
     const { backup, skippedDates } = result
@@ -167,8 +211,9 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
     let preview: RestorePreview
     try {
       preview = previewRestore(result.backup)
-    } catch {
-      setMessage(BACKUP_COPY.storageReadFailed)
+    } catch (err) {
+      if (err instanceof PendingRestoreError) setNeedsRecovery(true)
+      else setMessage(BACKUP_COPY.storageReadFailed)
       return
     }
     setMessage('')
@@ -185,6 +230,11 @@ export default function BackupRestore({ onRestored, downloadFile = downloadViaBl
     try {
       applyRestore(pending.backup, { conflicts: pending.choices, includeSettings: pending.includeSettings })
     } catch (err) {
+      if (err instanceof PendingRestoreError) {
+        setPending(null)
+        setNeedsRecovery(true)
+        return
+      }
       if (err instanceof StaleRestorePreviewError) {
         dismissPreview()
         setMessage(BACKUP_COPY.stalePreview)

@@ -21,6 +21,7 @@ interface SettingsProps {
   onChangeTarget: (id: ExerciseId, value: number) => void
   onChangeCountdownSec?: (value: number) => void
   onRestored?: () => void
+  onRecovered?: () => void
   /** Day the targets belong to; a new day drops an open target edit. */
   day?: string
   /** A change on this screen could not be stored. */
@@ -98,6 +99,7 @@ export default function Settings({
   onChangeTarget,
   onChangeCountdownSec,
   onRestored = () => {},
+  onRecovered,
   day,
   saveFailed = false,
 }: SettingsProps) {
@@ -167,7 +169,7 @@ export default function Settings({
           <span className="settings__target-unit">{SECONDS_UNIT}</span>
         </div>
       </section>
-      <BackupRestore onRestored={onRestored} />
+      <BackupRestore onRestored={onRestored} onRecovered={onRecovered} />
     </div>
   )
 }

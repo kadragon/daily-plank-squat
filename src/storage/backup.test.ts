@@ -8,6 +8,7 @@ import {
   parseBackup,
   PRE_RESTORE_BACKUP_KEY,
   previewRestore,
+  recoverPendingRestore,
   serializeBackup,
 } from './backup'
 import { loadAllRecords, loadWorkoutHistoryRecords, saveRecord } from './daily-record'
@@ -560,4 +561,68 @@ test('a damaged squat goal cannot masquerade as a known goal in history or resto
   expect(previewRestore(backup).conflicts[0]?.date).toBe(record.date)
   expect(loadWorkoutHistoryRecords()[0].squat.target_reps).toBeLessThanOrEqual(0)
   expect(exportBackup().skippedDates).toEqual([record.date])
+})
+
+test.each([true, false])('a failed rollback protects the raw snapshot until recovery (existing records=%p)', (existing) => {
+  const records = existing ? ' [ {"legacy":1} ] ' : null
+  const settings = existing ? '{"countdownSec":7,"extra":true}' : null
+  if (records !== null) localStorage.setItem('daily-records', records)
+  if (settings !== null) localStorage.setItem('app-settings', settings)
+  const backup = { ...createBackup(), records: [sampleRecord('2026-09-01')], settings: sampleSettings() }
+  const options = { conflicts: {}, includeSettings: true }
+  const { setItem, removeItem } = localStorage
+  let settingsFailed = false
+  localStorage.setItem = (key, value) => {
+    if (key === 'app-settings') {
+      settingsFailed = true
+      throw new Error('settings failed')
+    }
+    if (key === 'daily-records' && settingsFailed) throw new Error('rollback failed')
+    setItem(key, value)
+  }
+  localStorage.removeItem = (key) => {
+    if (key === 'daily-records' && settingsFailed) throw new Error('rollback failed')
+    removeItem(key)
+  }
+
+  expect(() => applyRestore(backup, options)).toThrow()
+  expect(settingsFailed).toBe(true)
+  const snapshot = localStorage.getItem(PRE_RESTORE_BACKUP_KEY)
+  expect(JSON.parse(snapshot ?? 'null')).toMatchObject({ 'daily-records': records, 'app-settings': settings })
+  expect(() => recoverPendingRestore()).toThrow()
+  localStorage.setItem = setItem
+  localStorage.removeItem = removeItem
+
+  expect(() => loadAllRecords()).toThrow()
+  expect(() => loadSettings()).toThrow()
+  expect(() => saveRecord(sampleRecord('2026-09-02'))).toThrow()
+  expect(saveSettings(sampleSettings())).toBe(false)
+  expect(() => applyRestore(backup, options)).toThrow()
+  expect(localStorage.getItem(PRE_RESTORE_BACKUP_KEY)).toBe(snapshot)
+
+  recoverPendingRestore()
+  expect(localStorage.getItem('daily-records')).toBe(records)
+  expect(localStorage.getItem('app-settings')).toBe(settings)
+  expect(loadAllRecords()).toEqual([])
+  applyRestore(backup, options)
+  recoverPendingRestore()
+  expect(loadAllRecords()).toEqual(backup.records)
+  expect(loadSettings()).toEqual(backup.settings)
+})
+
+test('recovery validates both raw values and the snapshot identity before writing', () => {
+  const savedAt = '2026-09-01T00:00:00.000Z'
+  localStorage.setItem('pending-restore', savedAt)
+  localStorage.setItem('daily-records', '[]')
+  localStorage.setItem('app-settings', '{}')
+  for (const snapshot of [
+    { saved_at: savedAt, 'daily-records': null },
+    { saved_at: 'older', 'daily-records': null, 'app-settings': null },
+  ]) {
+    localStorage.setItem(PRE_RESTORE_BACKUP_KEY, JSON.stringify(snapshot))
+    const before = snapshotStorage()
+    expect(() => recoverPendingRestore()).toThrow()
+    expect(snapshotStorage()).toEqual(before)
+    expect(localStorage.getItem('pending-restore')).toBe(savedAt)
+  }
 })

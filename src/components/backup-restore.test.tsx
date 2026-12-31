@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Window } from 'happy-dom'
+import App from '../app'
 import BackupRestore from './backup-restore'
 import { loadAllRecords, saveRecord } from '../storage/daily-record'
 import { loadSettings, saveSettings } from '../storage/settings'
@@ -419,4 +420,41 @@ test('both restore choices name a differing hang behind a damaged duplicate', as
   const backup = await view.findByLabelText(/백업 기록 사용/)
   expect(backup.parentElement?.textContent).toContain('데드행 40초')
   expect(view.getByLabelText(/현재 기록 유지/).parentElement?.textContent).toContain('데드행 20초')
+})
+
+test('a failed rollback offers recovery immediately and after reopening the app', async () => {
+  saveRecord(sampleRecord('2026-09-01', 60))
+  const text = exportBackupText()
+  localStorage.clear()
+  saveRecord(sampleRecord('2026-08-31', 80))
+  saveSettings({ ...loadSettings(), countdownSec: 8 })
+  const view = render(<BackupRestore onRestored={() => { throw new Error('unexpected restore') }} />)
+  chooseFile(view.getByLabelText('파일에서 복원'), text)
+  const apply = await view.findByText('복원 적용')
+  const { setItem } = localStorage
+  let failed = false
+  try {
+    Object.defineProperty(localStorage, 'setItem', {
+      configurable: true,
+      value(key: string, value: string) {
+        if (key === 'app-settings') failed = true
+        if (failed) throw new Error('storage full')
+        setItem.call(localStorage, key, value)
+      },
+    })
+    fireEvent.click(apply)
+    expect(view.getByRole('alert').textContent).toContain('저장을 일시 중지')
+    expect(view.queryByText('복원 적용')).toBeNull()
+    fireEvent.click(view.getByText('복원 전 상태로 되돌리기'))
+    expect(view.getByRole('alert').textContent).toContain('되돌리지 못했습니다')
+    view.unmount()
+  } finally {
+    Object.defineProperty(localStorage, 'setItem', { configurable: true, value: setItem })
+  }
+  const reopened = render(<App />)
+  expect(reopened.queryByRole('navigation')).toBeNull()
+  fireEvent.click(reopened.getByText('복원 전 상태로 되돌리기'))
+  expect(reopened.getByRole('navigation')).toBeTruthy()
+  expect(loadAllRecords()).toEqual([sampleRecord('2026-08-31', 80)])
+  expect(loadSettings().countdownSec).toBe(8)
 })

@@ -1,3 +1,5 @@
+import { assertNoPendingRestore } from './restore-status'
+
 export type ExerciseId = 'plank' | 'squat' | 'pushup' | 'deadhang' | 'dumbbell'
 /** Exercises held for a time; the others are counted in repetitions. */
 export type TimedExerciseId = 'plank' | 'deadhang'
@@ -68,6 +70,7 @@ function parseSettings(value: unknown): AppSettings {
 export function loadSettings(): AppSettings {
   if (!hasLocalStorage()) return defaultSettings()
 
+  assertNoPendingRestore()
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return defaultSettings()
 
@@ -89,6 +92,7 @@ export function saveSettings(settings: AppSettings, changed?: ReadonlySet<Settin
         else next.exercises[key] = settings.exercises[key]
       }
     }
+    assertNoPendingRestore()
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     return true
   } catch {

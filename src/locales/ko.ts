@@ -210,6 +210,10 @@ export const BACKUP_COPY = {
   invalid: (error: string) => `잘못된 백업 파일입니다 — 변경된 내용이 없습니다. (${error})`,
   stalePreview: '미리보기 이후 기록이나 설정이 바뀌어 복원을 중단했습니다. 백업 파일을 다시 선택해 변경 사항을 확인하세요.',
   restoreFailed: '복원하지 못했습니다 — 기존 데이터를 유지했습니다.',
+  recoveryNeeded: '복원이 끝나지 않아 저장을 일시 중지했습니다. 복원 전 기록과 설정으로 되돌리세요.',
+  recover: '복원 전 상태로 되돌리기',
+  recoveryFailed: '되돌리지 못했습니다. 사이트 데이터를 삭제하지 말고 브라우저의 저장 권한과 여유 공간을 확인한 뒤 다시 시도하세요.',
+  recovered: '복원 전 기록과 설정으로 되돌렸습니다.',
   previewAriaLabel: '복원 미리보기',
   previewSummary: (date: string, newCount: number, identicalCount: number, conflictCount: number) =>
     `${date} 백업: 새 기록 ${newCount}일, 동일 ${identicalCount}일, 충돌 ${conflictCount}일.`,

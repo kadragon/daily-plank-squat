@@ -8,6 +8,7 @@ import {
   readEntriesForUpdate,
   readStoredEntries,
 } from './daily-record'
+import { PENDING_RESTORE_KEY, PendingRestoreError } from './restore-status'
 import { ALL_EXERCISES, loadSettings, SETTINGS_STORAGE_KEY, type AppSettings, type ExerciseId } from './settings'
 
 export const BACKUP_SCHEMA_VERSION = 1
@@ -345,29 +346,58 @@ export function applyRestore(backup: BackupFile, options: RestoreOptions, now = 
     }
   }
 
+  const written = backup.records.filter(({ date }) => !storedDates.has(date) || options.conflicts[date] === 'replace')
+  const writtenDates = new Set<string | null>(written.map((record) => record.date))
+  const entries = [...stored.filter((entry) => !writtenDates.has(entryDate(entry))), ...written]
+  const records = JSON.stringify(entries)
+  const savedAt = now.toISOString()
   localStorage.setItem(PRE_RESTORE_BACKUP_KEY, JSON.stringify({
-    saved_at: now.toISOString(),
+    saved_at: savedAt,
     [DAILY_RECORDS_STORAGE_KEY]: previousRecords,
     [SETTINGS_STORAGE_KEY]: previousSettings,
   }))
 
-  const written = backup.records.filter(({ date }) => !storedDates.has(date) || options.conflicts[date] === 'replace')
-  const writtenDates = new Set<string | null>(written.map((record) => record.date))
-  const entries = [...stored.filter((entry) => !writtenDates.has(entryDate(entry))), ...written]
+  if (!options.includeSettings) {
+    localStorage.setItem(DAILY_RECORDS_STORAGE_KEY, records)
+    return
+  }
 
+  // Reserve recovery before either write. A quota error may prevent any further setItem.
+  localStorage.setItem(PENDING_RESTORE_KEY, savedAt)
   try {
-    localStorage.setItem(DAILY_RECORDS_STORAGE_KEY, JSON.stringify(entries))
-    if (options.includeSettings) {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(backup.settings))
-    }
+    localStorage.setItem(DAILY_RECORDS_STORAGE_KEY, records)
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(backup.settings))
+    localStorage.removeItem(PENDING_RESTORE_KEY)
   } catch (err) {
-    restoreRaw(DAILY_RECORDS_STORAGE_KEY, previousRecords)
-    restoreRaw(SETTINGS_STORAGE_KEY, previousSettings)
+    try {
+      recoverPendingRestore()
+    } catch (cause) {
+      throw new PendingRestoreError('Could not roll back restore', { cause })
+    }
     throw err
   }
 }
 
+export function recoverPendingRestore(): void {
+  const pending = localStorage.getItem(PENDING_RESTORE_KEY)
+  if (pending === null) return
+
+  const snapshot = readObject(JSON.parse(localStorage.getItem(PRE_RESTORE_BACKUP_KEY) ?? 'null'), 'snapshot')
+  const records = snapshot[DAILY_RECORDS_STORAGE_KEY]
+  const settings = snapshot[SETTINGS_STORAGE_KEY]
+  if (snapshot.saved_at !== pending ||
+    (records !== null && typeof records !== 'string') ||
+    (settings !== null && typeof settings !== 'string')) {
+    throw new Error('Invalid pre-restore snapshot')
+  }
+
+  restoreRaw(DAILY_RECORDS_STORAGE_KEY, records)
+  restoreRaw(SETTINGS_STORAGE_KEY, settings)
+  localStorage.removeItem(PENDING_RESTORE_KEY)
+}
+
 function restoreRaw(key: string, value: string | null): void {
+  if (localStorage.getItem(key) === value) return
   if (value === null) localStorage.removeItem(key)
   else localStorage.setItem(key, value)
 }
