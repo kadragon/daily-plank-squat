@@ -38,33 +38,39 @@ export function createPwaUpdater(
     options.visibilityDocument ??
     (typeof document !== 'undefined' ? document : null)
 
+  let disposed = false
   let intervalId: ReturnType<typeof setInterval> | null = null
   let registrationRef: ServiceWorkerRegistration | undefined
+
+  function checkForUpdate() {
+    registrationRef?.update().catch((err) => console.warn('[PWA] Update check failed:', err))
+  }
 
   const updateSW = register({
     immediate: true,
     onRegisteredSW: (_swScriptUrl, registration) => {
+      if (disposed || !registration) return
       registrationRef = registration
-      registrationRef?.update()
-      intervalId = scheduleInterval(() => {
-        registrationRef?.update()
-      }, updateIntervalMs)
+      checkForUpdate()
+      if (intervalId === null) intervalId = scheduleInterval(checkForUpdate, updateIntervalMs)
     },
     onNeedRefresh: () => {
-      if (confirmRefresh(refreshMessage)) {
-        void updateSW(true)
+      if (!disposed && confirmRefresh(refreshMessage)) {
+        updateSW(true).catch((err) => console.warn('[PWA] Refresh failed:', err))
       }
     },
   })
 
   const handleVisibilityChange = () => {
     if (visibilityDocument?.visibilityState === 'visible') {
-      registrationRef?.update()
+      checkForUpdate()
     }
   }
   visibilityDocument?.addEventListener('visibilitychange', handleVisibilityChange)
 
   return () => {
+    disposed = true
+    registrationRef = undefined
     if (intervalId !== null) {
       clearScheduledInterval(intervalId)
       intervalId = null

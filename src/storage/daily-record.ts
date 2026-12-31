@@ -2,6 +2,7 @@ import { BASE_TARGETS } from '../models/exercise-result'
 import { isRepsTargetMet, normalizeDumbbellGoal } from '../models/reps-counter'
 import type { DailyRecord, DayType, DumbbellRecord, ExerciseRecord, PushupRecord, SquatRecord } from '../types'
 import { getTodayDateKey, isValidDateKey } from '../utils/date-key'
+import { assertNoPendingRestore } from './restore-status'
 
 export const DAILY_RECORDS_STORAGE_KEY = 'daily-records'
 const STORAGE_KEY = DAILY_RECORDS_STORAGE_KEY
@@ -183,6 +184,7 @@ function parseEntries(raw: string): unknown[] | null {
 export function readStoredEntries(): unknown[] {
   if (!hasLocalStorage()) return []
 
+  assertNoPendingRestore()
   const raw = localStorage.getItem(STORAGE_KEY)
   return raw ? parseEntries(raw) ?? [] : []
 }
@@ -200,6 +202,7 @@ function keepUnreadableCopy(raw: string): void {
 
 /** The stored entries, for a caller about to write them back. Throws when an unreadable value cannot be copied first. */
 export function readEntriesForUpdate(): unknown[] {
+  assertNoPendingRestore()
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return []
 

@@ -1032,6 +1032,17 @@ describe('App open in two tabs', () => {
     })
   })
 
+  test('A tab reads restored records only after the restore marker clears', () => {
+    const first = openTab('squat')
+    localStorage.setItem('pending-restore', '2026-09-01T00:00:00.000Z')
+    seedTodayRecord({ squat: { target_reps: 20, actual_reps: 7, success: false } })
+    announceSave()
+    expect(first.getByRole('button', { name: /^완료 횟수 0회/ })).toBeTruthy()
+    localStorage.removeItem('pending-restore')
+    fireEvent(window, Object.assign(new Event('storage'), { key: 'pending-restore', newValue: null }))
+    expect(first.getByRole('button', { name: /^완료 횟수 7회/ })).toBeTruthy()
+  })
+
   test('Saving one exercise keeps the results another tab stored for the others', () => {
     const first = openTab('squat')
     const second = openTab('pushup')

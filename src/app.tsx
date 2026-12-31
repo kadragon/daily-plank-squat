@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { RestoreRecovery } from './components/backup-restore'
+import { PendingRestoreError, PENDING_RESTORE_KEY } from './storage/restore-status'
 import PlankTimer from './components/plank-timer'
 import RepsCounter from './components/reps-counter'
 import Settings from './components/settings'
@@ -96,16 +98,21 @@ function toRepsResult({ count, target, success, completed }: RepsResult): RepsRe
   return { count, target, success, completed }
 }
 
-export default function App(props: AppProps) {
-  const [initial] = useState(() => {
-    try {
-      return { records: loadAllRecords(), settings: loadSettings() }
-    } catch {
-      // Starting with defaults could overwrite existing data once storage becomes accessible.
-      return null
-    }
-  })
+function readInitialState() {
+  try {
+    return { records: loadAllRecords(), settings: loadSettings() }
+  } catch (err) {
+    // Starting with defaults could overwrite existing data once storage becomes accessible.
+    return err instanceof PendingRestoreError ? err : null
+  }
+}
 
+export default function App(props: AppProps) {
+  const [initial, setInitial] = useState(readInitialState)
+
+  if (initial instanceof PendingRestoreError) {
+    return <main className="main-content"><RestoreRecovery onRecovered={() => setInitial(readInitialState())} /></main>
+  }
   if (!initial) return <main className="main-content"><p role="alert">{APP_COPY.startupFailed}</p></main>
   return <WorkoutApp {...props} initialRecords={initial.records} initialSettings={initial.settings} />
 }
@@ -355,8 +362,11 @@ function WorkoutApp({ initialView = 'today', initialPlankState, initialWakeLockN
 
   // Another tab stored records: without them this tab would go on from old values and save those again.
   useEffect(() => {
-    const onStorage = ({ key }: StorageEvent) => {
-      if (key === DAILY_RECORDS_STORAGE_KEY) flushSync(() => reloadRecords())
+    const onStorage = ({ key, newValue }: StorageEvent) => {
+      // The records event can arrive before a restore has committed or rolled back.
+      if (key === DAILY_RECORDS_STORAGE_KEY || (key === PENDING_RESTORE_KEY && newValue === null)) {
+        flushSync(() => reloadRecords())
+      }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
